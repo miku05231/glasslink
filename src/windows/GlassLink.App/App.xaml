@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Application
+    x:Class="GlassLink.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <SolidColorBrush x:Key="TextMainBrush" Color="#F4F8FF" />
+            <SolidColorBrush x:Key="TextDimBrush" Color="#9FB0C7" />
+            <SolidColorBrush x:Key="AccentBrush" Color="#64D2FF" />
+            <SolidColorBrush x:Key="MintBrush" Color="#6BE3B8" />
+            <SolidColorBrush x:Key="HudBrush" Color="#E60B1522" />
+            <SolidColorBrush x:Key="CardFillBrush" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="CardBorderBrush" Color="#33FFFFFF" />
+
+            <LinearGradientBrush x:Key="WindowFillBrush" StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#B305080F" Offset="0" />
+                <GradientStop Color="#B30B1622" Offset="0.55" />
+                <GradientStop Color="#B3120E22" Offset="1" />
+            </LinearGradientBrush>
+
+            <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#FF64D2FF" Offset="0" />
+                <GradientStop Color="#FFB49BFF" Offset="1" />
+            </LinearGradientBrush>
+
+            <LinearGradientBrush x:Key="GlassBorderBrush" StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#66FFFFFF" Offset="0" />
+                <GradientStop Color="#0FFFFFFF" Offset="1" />
+            </LinearGradientBrush>
+
+            <AcrylicBrush
+                x:Key="GlassBrush"
+                TintColor="#0E1826"
+                TintOpacity="0.42"
+                TintLuminosityOpacity="0.30"
+                FallbackColor="#D90B1522" />
+
+            <Style x:Key="H1" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="28" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{StaticResource TextMainBrush}" />
+            </Style>
+
+            <Style x:Key="H2" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="18" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{StaticResource TextMainBrush}" />
+            </Style>
+
+            <Style x:Key="Caption" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Foreground" Value="{StaticResource TextDimBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+
+            <Style x:Key="GlassCardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{StaticResource GlassBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource GlassBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="26" />
+                <Setter Property="Padding" Value="20" />
+            </Style>
+
+            <Style x:Key="GlassButton" TargetType="Button">
+                <Setter Property="Background" Value="#18FFFFFF" />
+                <Setter Property="Foreground" Value="{StaticResource TextMainBrush}" />
+                <Setter Property="BorderBrush" Value="#2EFFFFFF" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="Padding" Value="16,9" />
+            </Style>
+
+            <Style x:Key="PrimaryButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="{StaticResource AccentGradientBrush}" />
+                <Setter Property="Foreground" Value="#FF04121C" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="Padding" Value="18,10" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+
+            <Style x:Key="NavButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="{StaticResource TextMainBrush}" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="Padding" Value="14,10" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Left" />
+            </Style>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
