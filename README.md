@@ -24,8 +24,17 @@ GlassLink 把手机或另一台 Windows 笔记本变成电脑的**真正的扩�
 
 ## 下载
 
-- Windows 自包含包：[GlassLink-win-x64.zip](../../releases/latest/download/GlassLink-win-x64.zip)
+- **Windows 安装包（推荐）**：[GlassLinkSetup-0.1.2.exe](../../releases/latest/download/GlassLinkSetup-0.1.2.exe) — 双击即装，免管理员
+- Windows 免安装包：[GlassLink-win-x64.zip](../../releases/latest/download/GlassLink-win-x64.zip)
 - Android APK（debug 签名）：[GlassLink-android-debug.apk](../../releases/latest/download/GlassLink-android-debug.apk)
+
+### Windows 安装包说明
+
+- 每用户安装，装到 `%LOCALAPPDATA%\Programs\GlassLink`，**不需要管理员权限**。
+- 自动创建开始菜单项和桌面快捷方式，在「设置 → 应用」里可直接卸载。
+- 卸载只删除程序目录与注册表项，已保存的配对记录保留。
+- 安装包未做代码签名，首次运行 Windows SmartScreen 会提示「未知发布者」，点「更多信息 → 仍要运行」即可。
+- 安装包不包含 Parsec 驱动；副屏功能仍需先自行安装 Parsec Virtual Display Adapter。
 
 ## 运行要求
 

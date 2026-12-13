@@ -12,3 +12,4 @@ runtime/ffmpeg/
 *.zip
 *.user
 *.log
+tools/.cache/
