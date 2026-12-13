@@ -61,6 +61,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,6 +82,7 @@ import androidx.compose.ui.unit.sp
 import com.glasslink.app.net.DiscoveryClient
 import com.glasslink.app.net.HostInfo
 import com.glasslink.app.ui.ViewerActivity
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -114,6 +116,9 @@ private fun GlassLinkApp() {
     var manualOpen by remember { mutableStateOf(false) }
     var manualAddress by remember { mutableStateOf("") }
     var manualPin by remember { mutableStateOf("") }
+    var tab by remember { mutableIntStateOf(0) }
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) { discovery.start() }
     DisposableEffect(Unit) {
@@ -135,7 +140,7 @@ private fun GlassLinkApp() {
             Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp)
         ) {
             Spacer(Modifier.height(14.dp))
@@ -196,7 +201,20 @@ private fun GlassLinkApp() {
         }
 
         BottomBar(
-            Modifier
+            selected = tab,
+            onSelect = { index ->
+                tab = index
+                when (index) {
+                    0 -> scope.launch { scrollState.animateScrollTo(0) }
+                    1 -> {
+                        manualAddress = freshHosts.firstOrNull()?.address.orEmpty()
+                        manualPin = ""
+                        manualOpen = true
+                    }
+                    2 -> scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }
+                }
+            },
+            modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 14.dp)
@@ -622,29 +640,36 @@ private fun Chip(text: String) {
 }
 
 @Composable
-private fun BottomBar(modifier: Modifier = Modifier) {
+private fun BottomBar(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interaction = remember { MutableInteractionSource() }
     Row(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
             .background(Color(0xCC0C1420))
             .border(1.dp, GlassStroke.copy(alpha = 0.20f), RoundedCornerShape(26.dp))
+            .clickable(interactionSource = interaction, indication = null) { }
             .padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        NavItem(Icons.Rounded.Devices, "设备", true)
-        NavItem(Icons.Rounded.Cast, "连接", false)
-        NavItem(Icons.Rounded.Settings, "设置", false)
+        NavItem(Icons.Rounded.Devices, "设备", selected == 0) { onSelect(0) }
+        NavItem(Icons.Rounded.Cast, "连接", selected == 1) { onSelect(1) }
+        NavItem(Icons.Rounded.Settings, "设置", selected == 2) { onSelect(2) }
     }
 }
 
 @Composable
-private fun NavItem(icon: ImageVector, label: String, active: Boolean) {
+private fun NavItem(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
     Column(
         Modifier
             .clip(RoundedCornerShape(18.dp))
             .background(if (active) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+            .clickable(onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
