@@ -54,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -67,6 +68,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.glasslink.app.net.StreamClient
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 
 class ViewerActivity : ComponentActivity() {
@@ -127,6 +129,7 @@ private fun ViewerScreen(host: String, port: Int, pin: String, name: String, onE
     var connected by remember { mutableStateOf(false) }
     var fps by remember { mutableStateOf(0.0) }
     var videoSize by remember { mutableStateOf(IntSize.Zero) }
+    var fillScreen by remember { mutableStateOf(true) }
     var hudVisible by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var client by remember { mutableStateOf<StreamClient?>(null) }
@@ -182,17 +185,19 @@ private fun ViewerScreen(host: String, port: Int, pin: String, name: String, onE
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
             val ratio = if (videoSize.width > 0 && videoSize.height > 0) {
                 videoSize.width.toFloat() / videoSize.height
             } else {
                 0f
             }
+            val widthLimited = maxWidth / ratio <= maxHeight
             val videoModifier = if (ratio > 0f) {
-                if (maxWidth / ratio <= maxHeight) {
-                    Modifier.width(maxWidth).height(maxWidth / ratio)
-                } else {
-                    Modifier.height(maxHeight).width(maxHeight * ratio)
+                when {
+                    fillScreen && widthLimited -> Modifier.height(maxHeight).width(maxHeight * ratio)
+                    fillScreen -> Modifier.width(maxWidth).height(maxWidth / ratio)
+                    widthLimited -> Modifier.width(maxWidth).height(maxWidth / ratio)
+                    else -> Modifier.height(maxHeight).width(maxHeight * ratio)
                 }
             } else {
                 Modifier.fillMaxSize()
@@ -224,7 +229,7 @@ private fun ViewerScreen(host: String, port: Int, pin: String, name: String, onE
                         val stream = client ?: return@setOnTouchListener true
                         val size = videoSize
                         if (size.width <= 0 || size.height <= 0) return@setOnTouchListener true
-                        val mapped = mapPoint(event, view.width, view.height, size.width, size.height)
+                        val mapped = mapPoint(event, view.width, view.height, size.width, size.height, fillScreen)
                         when (event.actionMasked) {
                             MotionEvent.ACTION_DOWN -> {
                                 mapped?.let { stream.sendInput("down", it.first, it.second, 0) }
@@ -358,7 +363,17 @@ private fun ViewerScreen(host: String, port: Int, pin: String, name: String, onE
                     Text("$host · ${if (connected) "扩展桌面" else status}", color = TextDim, fontSize = 10.sp)
                 }
                 HudPill(if (connected) "${fps.toInt()} fps" else "连接中")
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(6.dp))
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .clickable { fillScreen = !fillScreen }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text(if (fillScreen) "填满" else "适应", color = TextDim, fontSize = 10.sp)
+                }
+                Spacer(Modifier.width(6.dp))
                 HudIcon(Icons.Rounded.Close) {
                     client?.stop()
                     onExit()
@@ -430,17 +445,29 @@ private fun HudPill(text: String) {
     }
 }
 
-private fun mapPoint(event: MotionEvent, viewWidth: Int, viewHeight: Int, videoWidth: Int, videoHeight: Int): Pair<Double, Double>? {
+private fun mapPoint(
+    event: MotionEvent,
+    viewWidth: Int,
+    viewHeight: Int,
+    videoWidth: Int,
+    videoHeight: Int,
+    fill: Boolean
+): Pair<Double, Double>? {
     if (viewWidth <= 0 || viewHeight <= 0) return null
-    val scale = min(viewWidth.toFloat() / videoWidth, viewHeight.toFloat() / videoHeight)
+    val scale = if (fill) {
+        max(viewWidth.toFloat() / videoWidth, viewHeight.toFloat() / videoHeight)
+    } else {
+        min(viewWidth.toFloat() / videoWidth, viewHeight.toFloat() / videoHeight)
+    }
     val drawWidth = videoWidth * scale
     val drawHeight = videoHeight * scale
     val left = (viewWidth - drawWidth) / 2f
     val top = (viewHeight - drawHeight) / 2f
     val x = event.getX(0)
     val y = event.getY(0)
-    if (x < left || x > left + drawWidth || y < top || y > top + drawHeight) {
+    if (!fill && (x < left || x > left + drawWidth || y < top || y > top + drawHeight)) {
         return null
     }
-    return ((x - left) / drawWidth).toDouble() to ((y - top) / drawHeight).toDouble()
+    return ((x - left) / drawWidth).coerceIn(0f, 1f).toDouble() to
+        ((y - top) / drawHeight).coerceIn(0f, 1f).toDouble()
 }

@@ -31,6 +31,7 @@ public sealed partial class ViewerWindow : Window
     private long _frameCount;
     private DateTime _fpsWindow = DateTime.UtcNow;
     private bool _fullscreen;
+    private bool _autoSized;
     private int _requestedWidth;
     private int _requestedHeight;
     private double _lastDecodeMs;
@@ -85,6 +86,7 @@ public sealed partial class ViewerWindow : Window
                 Program.Log("display received " + display.Width + "x" + display.Height);
                 SubText.Text = $"{display.Width}×{display.Height} · {display.Fps}fps · TLS 1.3";
                 FitVideo();
+                AutoSizeToVideo();
             });
             _session.LocalStats += stats => _dispatcher.TryEnqueue(() =>
             {
@@ -140,6 +142,34 @@ public sealed partial class ViewerWindow : Window
         {
             ShowError(ex.Message);
         }
+    }
+
+    private void AutoSizeToVideo()
+    {
+        if (_autoSized || _videoWidth <= 0 || _videoHeight <= 0)
+        {
+            return;
+        }
+
+        _autoSized = true;
+        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        var maxWidth = Math.Max(420, (int)(area.Width * 0.9));
+        var maxHeight = Math.Max(320, (int)(area.Height * 0.85));
+        var ratio = _videoWidth / (double)_videoHeight;
+        var height = maxHeight;
+        var width = (int)(height * ratio);
+        if (width > maxWidth)
+        {
+            width = maxWidth;
+            height = (int)(width / ratio);
+        }
+
+        width = Math.Max(320, width);
+        height = Math.Max(280, height);
+        AppWindow.ResizeClient(new SizeInt32(width, height));
+        AppWindow.Move(new PointInt32(
+            area.X + Math.Max(0, (area.Width - width) / 2),
+            area.Y + Math.Max(0, (area.Height - height) / 2)));
     }
 
     private void FitVideo()
