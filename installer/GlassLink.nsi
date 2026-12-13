@@ -17,7 +17,6 @@
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\GlassLink"
 
 !define COL_TITLE 0x22150B
-!define COL_ACCENT 0x53453A
 !define COL_BODY 0x53453A
 !define COL_MUTED 0x87776B
 
@@ -42,8 +41,10 @@ VIAddVersionKey "LegalCopyright" "GlassLink"
 !define MUI_ABORTWARNING
 !define MUI_HEADERIMAGE
 !define MUI_HEADERIMAGE_BITMAP "${ROOT}\installer\header.bmp"
+!define MUI_DIRECTORYPAGE_TEXT_TOP "点「浏览…」可以换到 D 盘等其他位置。"
 
 Page custom onWelcome
+!insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 Page custom onFinish onFinishLeave
 
@@ -79,7 +80,7 @@ Function onWelcome
     SendMessage $0 ${WM_SETFONT} $hFontBody 1
     SetCtlColors $0 ${COL_BODY} transparent
 
-    ${NSD_CreateLabel} 0 56 100% 14u "安装到当前用户目录，无需管理员权限。"
+    ${NSD_CreateLabel} 0 56 100% 14u "仅当前用户安装，无需管理员权限，位置可自选。"
     Pop $0
     SendMessage $0 ${WM_SETFONT} $hFontBody 1
     SetCtlColors $0 ${COL_BODY} transparent
@@ -94,7 +95,7 @@ Function onWelcome
     SendMessage $0 ${WM_SETFONT} $hFontBody 1
     SetCtlColors $0 ${COL_BODY} transparent
 
-    ${NSD_CreateLabel} 0 112 100% 12u "点击「安装」开始。"
+    ${NSD_CreateLabel} 0 114 100% 12u "点击「安装」开始。"
     Pop $0
     SendMessage $0 ${WM_SETFONT} $hFontMuted 1
     SetCtlColors $0 ${COL_MUTED} transparent
@@ -138,17 +139,17 @@ Function onFinish
     SendMessage $0 ${WM_SETFONT} $hFontBody 1
     SetCtlColors $0 ${COL_BODY} transparent
 
-    ${NSD_CreateCheckbox} 0 72 100% 12u "立即启动 GlassLink"
+    ${NSD_CreateCheckbox} 0 74 100% 12u "立即启动 GlassLink"
     Pop $hCtlRun
     SendMessage $hCtlRun ${WM_SETFONT} $hFontBody 1
     SendMessage $hCtlRun ${BM_SETCHECK} ${BST_CHECKED} 0
 
-    ${NSD_CreateLabel} 0 96 100% 12u "可随时在「设置 → 应用」中卸载，不影响已保存的配对记录。"
+    ${NSD_CreateLabel} 0 100 100% 12u "可随时在「设置 → 应用」中卸载，不影响已保存的配对记录。"
     Pop $0
     SendMessage $0 ${WM_SETFONT} $hFontMuted 1
     SetCtlColors $0 ${COL_MUTED} transparent
 
-    ${NSD_CreateLabel} 0 112 100% 12u "安装位置：$INSTDIR"
+    ${NSD_CreateLabel} 0 116 100% 12u "安装位置：$INSTDIR"
     Pop $0
     SendMessage $0 ${WM_SETFONT} $hFontMuted 1
     SetCtlColors $0 ${COL_MUTED} transparent
@@ -168,6 +169,18 @@ FunctionEnd
 
 Section "GlassLink" SEC_MAIN
     SetShellVarContext current
+
+    ClearErrors
+    CreateDirectory "$INSTDIR"
+    ClearErrors
+    FileOpen $0 "$INSTDIR\.glasslink-write-probe" w
+    ${If} ${Errors}
+        MessageBox MB_OK|MB_ICONSTOP "无法写入：$\r$\n$INSTDIR$\r$\n$\r$\n请重新运行安装程序，选择一个当前用户有写权限的文件夹（例如「文档」，或 D 盘上自建的文件夹）。C:\Program Files 需要管理员权限。"
+        Abort
+    ${EndIf}
+    FileClose $0
+    Delete "$INSTDIR\.glasslink-write-probe"
+
     SetOutPath "$INSTDIR"
     File /r "${ROOT}\dist\win-x64\*.*"
 

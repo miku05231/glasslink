@@ -30,7 +30,7 @@ GlassLink 把手机或另一台 Windows 笔记本变成电脑的**真正的扩�
 
 ### Windows 安装包说明
 
-- 每用户安装，装到 `%LOCALAPPDATA%\Programs\GlassLink`，**不需要管理员权限**。
+- 每用户安装，默认装到 `%LOCALAPPDATA%\Programs\GlassLink`，**不需要管理员权限**；安装向导的「选择安装位置」页可改到任意有写权限的文件夹（例如 `D:\Apps\GlassLink`）。
 - 自动创建开始菜单项和桌面快捷方式，在「设置 → 应用」里可直接卸载。
 - 卸载只删除程序目录与注册表项，已保存的配对记录保留。
 - 安装包未做代码签名，首次运行 Windows SmartScreen 会提示「未知发布者」，点「更多信息 → 仍要运行」即可。
