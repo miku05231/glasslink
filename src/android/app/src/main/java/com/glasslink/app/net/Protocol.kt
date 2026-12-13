@@ -55,6 +55,39 @@ object Proto {
         return header to payload
     }
 
+    fun writePacket(
+        output: OutputStream,
+        type: Int,
+        flags: Int,
+        ptsUs: Long,
+        width: Int,
+        height: Int,
+        fps: Int,
+        rotation: Int,
+        payload: ByteArray,
+        lock: Any
+    ) {
+        val header = ByteArray(HEADER_SIZE)
+        val buffer = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
+        header[0] = magic[0]
+        header[1] = magic[1]
+        header[2] = magic[2]
+        header[3] = magic[3]
+        header[4] = type.toByte()
+        header[5] = flags.toByte()
+        buffer.putInt(8, payload.size)
+        buffer.putLong(12, ptsUs)
+        buffer.putInt(20, width)
+        buffer.putInt(24, height)
+        buffer.putShort(28, fps.toShort())
+        buffer.putShort(30, rotation.toShort())
+        synchronized(lock) {
+            output.write(header)
+            output.write(payload)
+            output.flush()
+        }
+    }
+
     fun writeControl(output: OutputStream, json: String, lock: Any) {
         val payload = json.toByteArray(Charsets.UTF_8)
         val header = ByteArray(HEADER_SIZE)

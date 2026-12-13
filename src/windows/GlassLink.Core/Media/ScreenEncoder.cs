@@ -20,11 +20,13 @@ public sealed class ScreenEncoder : IDisposable
     private int _height;
     private int _bitrateKbps;
     private string? _encoderName;
+    private long _encodedFrames;
 
     public event Action<EncodedFrame>? FrameReady;
     public event Action<string>? Faulted;
 
     public string EncoderName => _encoderName ?? "unknown";
+    public long EncodedFrames => Interlocked.Read(ref _encodedFrames);
     public int Width => _width;
     public int Height => _height;
 
@@ -38,7 +40,7 @@ public sealed class ScreenEncoder : IDisposable
         _outputIndex = outputIndex;
         _width = MakeEven(width);
         _height = MakeEven(height);
-        _fps = Math.Clamp(fps, 10, 120);
+        _fps = Math.Clamp(fps, 10, 240);
         _bitrateKbps = Math.Clamp(bitrateKbps, 1000, 80000);
         _running = true;
         _forceKeyFrame = true;
@@ -80,6 +82,7 @@ public sealed class ScreenEncoder : IDisposable
         AVPacket* packet = null;
         var frameIndex = 0L;
         var sw = Stopwatch.StartNew();
+        TimerResolution.Acquire();
 
         try
         {
@@ -199,6 +202,7 @@ public sealed class ScreenEncoder : IDisposable
         }
         finally
         {
+            TimerResolution.Release();
             _running = false;
 
             if (packet != null)
@@ -244,6 +248,7 @@ public sealed class ScreenEncoder : IDisposable
             var pts = packet->pts >= 0 ? packet->pts : fallbackPts;
             var ptsUs = pts * 1_000_000L / _fps;
 
+            Interlocked.Increment(ref _encodedFrames);
             FrameReady?.Invoke(new EncodedFrame(data, key, ptsUs, _width, _height));
             ffmpeg.av_packet_unref(packet);
         }

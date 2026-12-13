@@ -6,9 +6,9 @@ import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.MotionEvent
 import android.view.Surface
+import android.view.WindowManager
 import android.view.SurfaceHolder
 import android.view.SurfaceView
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -18,6 +18,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -74,6 +75,15 @@ class ViewerActivity : ComponentActivity() {
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        try {
+            val best = windowManager.defaultDisplay.supportedModes.maxByOrNull { it.refreshRate }
+            if (best != null) {
+                val attributes = window.attributes
+                attributes.preferredDisplayModeId = best.modeId
+                window.attributes = attributes
+            }
+        } catch (_: Throwable) {
+        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())
@@ -120,6 +130,7 @@ private fun ViewerScreen(host: String, port: Int, pin: String, name: String, onE
     var hudVisible by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var client by remember { mutableStateOf<StreamClient?>(null) }
+    var surface by remember { mutableStateOf<Surface?>(null) }
 
     LaunchedEffect(hudVisible) {
         if (hudVisible) {
@@ -138,6 +149,10 @@ private fun ViewerScreen(host: String, port: Int, pin: String, name: String, onE
                 override fun onDisplay(width: Int, height: Int, fpsValue: Int, rotation: Int) {
                     videoSize = IntSize(width, height)
                     status = "$width × $height · ${fpsValue}fps"
+                    try {
+                        surface?.setFrameRate(fpsValue.toFloat(), Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
+                    } catch (_: Throwable) {
+                    }
                 }
 
                 override fun onStats(fpsValue: Double, decodeMs: Double) {
@@ -188,6 +203,7 @@ private fun ViewerScreen(host: String, port: Int, pin: String, name: String, onE
                 SurfaceView(context).apply {
                     holder.addCallback(object : SurfaceHolder.Callback {
                         override fun surfaceCreated(holder: SurfaceHolder) {
+                            surface = holder.surface
                             startStream(holder.surface)
                         }
 
@@ -197,6 +213,7 @@ private fun ViewerScreen(host: String, port: Int, pin: String, name: String, onE
                         override fun surfaceDestroyed(holder: SurfaceHolder) {
                             client?.stop()
                             client = null
+                            surface = null
                         }
                     })
 
@@ -324,6 +341,7 @@ private fun ViewerScreen(host: String, port: Int, pin: String, name: String, onE
                     .padding(horizontal = 16.dp, vertical = 12.dp)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(22.dp))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
                     .background(HudSurface)
                     .border(
                         1.dp,
@@ -339,7 +357,7 @@ private fun ViewerScreen(host: String, port: Int, pin: String, name: String, onE
                     Text(name.ifBlank { host }, color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Text("$host · ${if (connected) "扩展桌面" else status}", color = TextDim, fontSize = 10.sp)
                 }
-                HudPill(if (connected) "60 fps" else "连接中")
+                HudPill(if (connected) "${fps.toInt()} fps" else "连接中")
                 Spacer(Modifier.width(8.dp))
                 HudIcon(Icons.Rounded.Close) {
                     client?.stop()
@@ -360,6 +378,7 @@ private fun ViewerScreen(host: String, port: Int, pin: String, name: String, onE
                     .padding(horizontal = 16.dp, vertical = 12.dp)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
                     .background(HudSurface)
                     .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
                     .padding(horizontal = 16.dp, vertical = 10.dp),

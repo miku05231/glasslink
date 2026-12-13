@@ -102,7 +102,7 @@ public sealed class AppState : IDisposable
         Discovery.StartClient();
     }
 
-    public bool StartHosting(bool virtualDisplay, out string message)
+    public bool StartHosting(bool virtualDisplay, int fps, out string message)
     {
         message = string.Empty;
         try
@@ -126,7 +126,13 @@ public sealed class AppState : IDisposable
                     return false;
                 }
 
-                DisplayManager.SetMode(monitor.GdiDeviceName, 2560, 1080, 60);
+                fps = fps >= 120 ? 144 : 60;
+                if (!DisplayManager.SetMode(monitor.GdiDeviceName, 2560, 1080, fps))
+                {
+                    fps = 60;
+                    DisplayManager.SetMode(monitor.GdiDeviceName, 2560, 1080, 60);
+                }
+
                 Thread.Sleep(900);
                 monitor = DisplayManager.FindParsecMonitor() ?? monitor;
             }
@@ -146,12 +152,13 @@ public sealed class AppState : IDisposable
             }
 
             Host.Name = Environment.MachineName;
-            Host.StartStream(monitor, monitor.Rect.Width, monitor.Rect.Height, 60, 18000);
+            var bitrate = fps >= 120 ? 35000 : 18000;
+            Host.StartStream(monitor, monitor.Rect.Width, monitor.Rect.Height, fps, bitrate);
 
             Discovery.Stop();
             Discovery.StartHost(Environment.MachineName, 45833);
 
-            Status = $"正在串流 {monitor.Rect.Width}×{monitor.Rect.Height}";
+            Status = $"正在串流 {monitor.Rect.Width}×{monitor.Rect.Height}@{fps}";
             Changed?.Invoke();
             return true;
         }

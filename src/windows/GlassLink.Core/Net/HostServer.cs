@@ -45,6 +45,8 @@ public sealed class HostServer : IDisposable
     public int Width => _width;
     public int Height => _height;
     public int Fps => _fps;
+    public long EncodedFrames => _encoder?.EncodedFrames ?? 0;
+
     public int ClientCount
     {
         get
@@ -77,7 +79,7 @@ public sealed class HostServer : IDisposable
         _monitor = monitor;
         _width = width;
         _height = height;
-        _fps = Math.Clamp(fps, 10, 120);
+        _fps = Math.Clamp(fps, 10, 240);
         InputInjector.SetTarget(monitor.Rect);
 
         var dxgi = DisplayManager.GetDxgiOutputIndex(monitor.GdiDeviceName);

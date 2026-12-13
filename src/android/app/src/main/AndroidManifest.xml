@@ -31,11 +31,21 @@
         </activity>
 
         <activity
+            android:name=".ui.SenderActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density|uiMode"
+            android:theme="@style/Theme.GlassLink" />
+
+        <activity
             android:name=".ui.ViewerActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density|uiMode"
             android:theme="@style/Theme.GlassLink" />
+        <service
+            android:name=".cast.ScreenCastService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
     </application>
 </manifest>

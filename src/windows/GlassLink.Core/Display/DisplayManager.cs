@@ -100,6 +100,17 @@ public static class DisplayManager
         return result == 0;
     }
 
+    public static (int Width, int Height, int Hz) GetCurrentMode(string gdiDeviceName)
+    {
+        var mode = new DevMode { dmSize = (short)Marshal.SizeOf<DevMode>() };
+        if (EnumDisplaySettings(gdiDeviceName, 0xFFFFFFFF, ref mode))
+        {
+            return ((int)mode.dmPelsWidth, (int)mode.dmPelsHeight, (int)mode.dmDisplayFrequency);
+        }
+
+        return (0, 0, 0);
+    }
+
     public static IReadOnlyList<(int Width, int Height, int Hz)> GetModes(string gdiDeviceName)
     {
         var modes = new List<(int, int, int)>();

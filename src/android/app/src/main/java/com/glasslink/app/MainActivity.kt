@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.glasslink.app.net.DiscoveryClient
 import com.glasslink.app.net.HostInfo
+import com.glasslink.app.ui.SenderActivity
 import com.glasslink.app.ui.ViewerActivity
 import kotlinx.coroutines.launch
 
@@ -152,9 +153,9 @@ private fun GlassLinkApp() {
                 role = role,
                 onPrimary = {
                     if (role == 2) {
-                        manualAddress = freshHosts.firstOrNull()?.address.orEmpty()
-                        manualPin = ""
-                        manualOpen = true
+                        (context as? Activity)?.startActivity(
+                            android.content.Intent(context, SenderActivity::class.java)
+                        )
                     } else if (freshHosts.isNotEmpty()) {
                         pendingHost = freshHosts.first()
                         pinInput = ""

@@ -197,13 +197,15 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private int SelectedFps() => FpsCombo.SelectedIndex == 1 ? 144 : 60;
+
     private async void StartVirtual_Click(object sender, RoutedEventArgs e)
     {
         StartVirtualButton.IsEnabled = false;
         TitleStatus.Text = "正在准备虚拟显示器…";
         var result = await Task.Run(() =>
         {
-            var ok = _state.StartHosting(true, out var message);
+            var ok = _state.StartHosting(true, SelectedFps(), out var message);
             return (ok, message);
         });
 
@@ -221,7 +223,7 @@ public sealed partial class MainWindow : Window
         TitleStatus.Text = "正在准备串流…";
         var result = await Task.Run(() =>
         {
-            var ok = _state.StartHosting(false, out var message);
+            var ok = _state.StartHosting(false, 60, out var message);
             return (ok, message);
         });
 

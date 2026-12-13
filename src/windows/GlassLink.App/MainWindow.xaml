@@ -102,6 +102,14 @@
                                             <Button Content="镜像本机屏幕" Style="{StaticResource GlassButton}" Click="Mirror_Click" />
                                             <Button Content="停止共享" Style="{StaticResource GlassButton}" Click="Stop_Click" />
                                         </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                            <TextBlock Text="虚拟屏帧率" FontSize="12" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
+                                            <ComboBox x:Name="FpsCombo" SelectedIndex="0" Width="110">
+                                                <ComboBoxItem Content="60 Hz" />
+                                                <ComboBoxItem Content="144 Hz" />
+                                            </ComboBox>
+                                            <TextBlock Text="144Hz 需客户端屏幕支持，码率自动提高到 35 Mbps" FontSize="11" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
+                                        </StackPanel>
                                         <StackPanel x:Name="PinPanel" Orientation="Horizontal" Spacing="10" Visibility="Collapsed" VerticalAlignment="Center">
                                             <TextBlock Text="配对码" FontSize="12" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
                                             <TextBlock x:Name="PinText" Text="——————" FontSize="26" FontFamily="Consolas" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
