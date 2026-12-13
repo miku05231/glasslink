@@ -19,6 +19,11 @@ GlassLink 把手机或另一台 Windows 笔记本变成电脑的**真正的扩�
 
 实测环境：Windows 11 26300、RTX 3080 Ti（NVENC）、Parsec Virtual Display Adapter 0.45、一台 2640×1216 的 Android 15 手机，以及一台通过局域网连接的 Windows 11 笔记本。
 
+## 下载
+
+- Windows 自包含包：[GlassLink-win-x64.zip](../../releases/latest/download/GlassLink-win-x64.zip)
+- Android APK（debug 签名）：[GlassLink-android-debug.apk](../../releases/latest/download/GlassLink-android-debug.apk)
+
 ## 运行要求
 
 - Windows 10/11 x64。
