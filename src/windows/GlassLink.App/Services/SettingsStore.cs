@@ -10,6 +10,9 @@ internal sealed class AppSettings
     public bool AllowRemoteControl { get; set; }
 
     public int Fps { get; set; } = 60;
+
+    /// <summary>"dark" or "light".</summary>
+    public string Theme { get; set; } = "dark";
 }
 
 internal static class SettingsStore

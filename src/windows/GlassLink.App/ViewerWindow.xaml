@@ -15,7 +15,7 @@
             Margin="18"
             Padding="14,10"
             CornerRadius="20"
-            Background="{StaticResource HudBrush}"
+            Background="{ThemeResource HudBrush}"
             BorderBrush="#33FFFFFF"
             BorderThickness="1">
             <Grid>
@@ -24,10 +24,10 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="●" Foreground="{StaticResource MintBrush}" FontSize="14" VerticalAlignment="Center" />
+                <TextBlock Text="●" Foreground="{ThemeResource MintBrush}" FontSize="14" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="2">
-                    <TextBlock x:Name="HostText" Text="正在连接…" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextMainBrush}" />
-                    <TextBlock x:Name="SubText" Text="TLS 1.3 · 局域网" FontSize="10" Foreground="{StaticResource TextDimBrush}" />
+                    <TextBlock x:Name="HostText" Text="正在连接…" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource TextMainBrush}" />
+                    <TextBlock x:Name="SubText" Text="TLS 1.3 · 局域网" FontSize="10" Foreground="{ThemeResource TextDimBrush}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
 
@@ -50,15 +50,15 @@
             Margin="18"
             Padding="14,9"
             CornerRadius="16"
-            Background="{StaticResource HudBrush}"
+            Background="{ThemeResource HudBrush}"
             BorderBrush="#22FFFFFF"
             BorderThickness="1">
             <Grid>
                 <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
-                    <TextBlock x:Name="StatsText" Text="等待画面…" FontSize="11" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
-                    <TextBlock x:Name="AudioText" Text="" FontSize="11" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="StatsText" Text="等待画面…" FontSize="11" Foreground="{ThemeResource TextDimBrush}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="AudioText" Text="" FontSize="11" Foreground="{ThemeResource TextDimBrush}" VerticalAlignment="Center" />
                 </StackPanel>
-                <TextBlock Text="指针移入窗口即可操作副屏 · Esc 关闭" HorizontalAlignment="Right" FontSize="10" Foreground="{StaticResource TextDimBrush}" />
+                <TextBlock Text="指针移入窗口即可操作副屏 · Esc 关闭" HorizontalAlignment="Right" FontSize="10" Foreground="{ThemeResource TextDimBrush}" />
             </Grid>
         </Border>
 
@@ -68,12 +68,12 @@
                 VerticalAlignment="Center"
                 Padding="26"
                 CornerRadius="24"
-                Background="{StaticResource HudBrush}"
+                Background="{ThemeResource HudBrush}"
                 BorderBrush="#33FFFFFF"
                 BorderThickness="1">
                 <StackPanel Spacing="12" HorizontalAlignment="Center">
-                    <TextBlock Text="连接中断" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextMainBrush}" HorizontalAlignment="Center" />
-                    <TextBlock x:Name="ErrorText" Text="" Foreground="{StaticResource TextDimBrush}" MaxWidth="420" TextWrapping="Wrap" TextAlignment="Center" />
+                    <TextBlock Text="连接中断" FontSize="18" FontWeight="SemiBold" Foreground="{ThemeResource TextMainBrush}" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="ErrorText" Text="" Foreground="{ThemeResource TextDimBrush}" MaxWidth="420" TextWrapping="Wrap" TextAlignment="Center" />
                     <Button Content="关闭窗口" Style="{StaticResource GlassButton}" HorizontalAlignment="Center" Click="Close_Click" />
                 </StackPanel>
             </Border>

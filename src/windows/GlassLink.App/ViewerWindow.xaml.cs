@@ -53,6 +53,10 @@ public sealed partial class ViewerWindow : Window
         _pin = pin;
         _dispatcher = DispatcherQueue.GetForCurrentThread();
 
+        Root.RequestedTheme = string.Equals(
+            Services.SettingsStore.Load().Theme, "light", StringComparison.OrdinalIgnoreCase)
+            ? ElementTheme.Light
+            : ElementTheme.Dark;
         SystemBackdrop = new DesktopAcrylicBackdrop();
         AppWindow.Resize(new SizeInt32(1100, 640));
         HostText.Text = $"正在连接 {host}…";

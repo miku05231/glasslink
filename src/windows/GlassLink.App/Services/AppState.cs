@@ -76,6 +76,15 @@ public sealed class AppState : IDisposable
     public bool IsHosting => Host.IsStreaming;
     public bool IsListening => Host.IsRunning;
     public bool AllowRemoteControl => _settings.AllowRemoteControl;
+
+    public string Theme => string.Equals(_settings.Theme, "light", StringComparison.OrdinalIgnoreCase) ? "light" : "dark";
+
+    public void SetTheme(string theme)
+    {
+        _settings.Theme = string.Equals(theme, "light", StringComparison.OrdinalIgnoreCase) ? "light" : "dark";
+        SettingsStore.Save(_settings);
+    }
+
     public IReadOnlyList<MonitorInfo> Displays => Host.Displays;
     public int SelectedDisplayIndex => Host.SelectedDisplayIndex;
     public bool HasVirtualDisplay => _virtualDisplay != null;

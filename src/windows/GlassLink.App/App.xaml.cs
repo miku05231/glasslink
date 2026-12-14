@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 
 namespace GlassLink;
@@ -32,6 +33,11 @@ public partial class App : Application
 
             Program.Log("window constructed");
             _window.Activate();
+            if (_window.AppWindow.Presenter is OverlappedPresenter presenter &&
+                presenter.State == OverlappedPresenterState.Minimized)
+            {
+                presenter.Restore();
+            }
             Program.Log("window activated");
         }
         catch (Exception ex)

@@ -8,9 +8,9 @@ using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using DispatcherQueue = Microsoft.UI.Dispatching.DispatcherQueue;
 using Microsoft.UI.Text;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Windows.ApplicationModel.DataTransfer;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 using Windows.System;
@@ -23,6 +23,15 @@ public sealed partial class MainWindow : Window
     private readonly AppState _state = new();
     private readonly DispatcherQueue _dispatcher;
     private readonly List<Window> _viewers = new();
+    private Brush _textMain = null!;
+    private Brush _textDim = null!;
+    private Brush _accent = null!;
+    private Brush _subtleFill = null!;
+    private Brush _subtleBorder = null!;
+    private Brush _navActive = null!;
+    private Brush _accentGradient = null!;
+    private Brush _primaryText = null!;
+    private bool _light;
     private bool _syncingUi;
     private string _displaySignature = string.Empty;
     private bool _syncingAudio;
@@ -48,8 +57,64 @@ public sealed partial class MainWindow : Window
             }
         };
 
+        ApplyTheme(_state.Theme);
         ShowPanel("home");
         UpdateUi();
+
+        _ = EnsureVisibleAsync();
+    }
+
+    private async Task EnsureVisibleAsync()
+    {
+        try
+        {
+            await Task.Delay(400);
+            if (AppWindow.Presenter is OverlappedPresenter presenter)
+            {
+                Program.Log($"startup presenter={presenter.State}");
+                if (presenter.State == OverlappedPresenterState.Minimized)
+                {
+                    presenter.Restore();
+                    Program.Log("startup restore");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Program.Log("startup restore failed: " + ex.Message);
+        }
+    }
+
+    private void ApplyTheme(string theme)
+    {
+        _light = string.Equals(theme, "light", StringComparison.OrdinalIgnoreCase);
+        Root.RequestedTheme = _light ? ElementTheme.Light : ElementTheme.Dark;
+
+        _textMain = new SolidColorBrush(_light ? Color.FromArgb(255, 0x16, 0x21, 0x2E) : Color.FromArgb(255, 0xF4, 0xF8, 0xFF));
+        _textDim = new SolidColorBrush(_light ? Color.FromArgb(255, 0x5C, 0x6B, 0x7D) : Color.FromArgb(255, 0x9F, 0xB0, 0xC7));
+        _accent = new SolidColorBrush(_light ? Color.FromArgb(255, 0x1B, 0x7F, 0xC4) : Color.FromArgb(255, 0x64, 0xD2, 0xFF));
+        _subtleFill = new SolidColorBrush(_light ? Color.FromArgb(255, 0xF3, 0xF5, 0xF9) : Color.FromArgb(18, 0xFF, 0xFF, 0xFF));
+        _subtleBorder = new SolidColorBrush(_light ? Color.FromArgb(255, 0xE4, 0xE9, 0xF0) : Color.FromArgb(34, 0xFF, 0xFF, 0xFF));
+        _navActive = new SolidColorBrush(_light ? Color.FromArgb(255, 0xEC, 0xF1, 0xF7) : Color.FromArgb(28, 0xFF, 0xFF, 0xFF));
+        _primaryText = new SolidColorBrush(Color.FromArgb(255, 0x04, 0x12, 0x1C));
+        _accentGradient = (Brush)Application.Current.Resources["AccentGradientBrush"];
+
+        ThemeLightButton.Background = _light ? _accentGradient : _subtleFill;
+        ThemeDarkButton.Background = _light ? _subtleFill : _accentGradient;
+        ThemeLightButton.Foreground = _light ? _primaryText : _textMain;
+        ThemeDarkButton.Foreground = _light ? _textMain : _primaryText;
+
+        UpdateUi();
+    }
+
+    private void ThemeLight_Click(object sender, RoutedEventArgs e) => SwitchTheme("light");
+
+    private void ThemeDark_Click(object sender, RoutedEventArgs e) => SwitchTheme("dark");
+
+    private void SwitchTheme(string theme)
+    {
+        _state.SetTheme(theme);
+        ApplyTheme(theme);
     }
 
     private void Nav_Click(object sender, RoutedEventArgs e)
@@ -70,28 +135,8 @@ public sealed partial class MainWindow : Window
         {
             var active = string.Equals(button.Tag as string, tag, StringComparison.Ordinal);
             button.Background = active
-                ? new SolidColorBrush(Color.FromArgb(28, 255, 255, 255))
+                ? _navActive
                 : new SolidColorBrush(Colors.Transparent);
-        }
-    }
-
-    private void CopyPin_Click(object sender, RoutedEventArgs e)
-    {
-        if (!_state.IsHosting && !_state.IsListening)
-        {
-            return;
-        }
-
-        try
-        {
-            var package = new DataPackage();
-            package.SetText(_state.Pin);
-            Clipboard.SetContent(package);
-            TitleStatus.Text = "识别码已复制";
-        }
-        catch (Exception ex)
-        {
-            Program.Log("copy pin failed: " + ex.Message);
         }
     }
 
@@ -108,10 +153,7 @@ public sealed partial class MainWindow : Window
         PinPanel.Visibility = Visibility.Visible;
         PinText.Text = pinReady ? _state.Pin : "未开启";
         PinText.FontSize = pinReady ? 40 : 22;
-        PinText.Foreground = pinReady
-            ? (Brush)Application.Current.Resources["AccentBrush"]
-            : (Brush)Application.Current.Resources["TextDimBrush"];
-        CopyPinButton.IsEnabled = pinReady;
+        PinText.Foreground = pinReady ? _accent : _textDim;
         HostPinText.Text = hosting ? _state.Pin : "—";
         HostingStateText.Text = hosting ? "正在共享" : "未共享";
         StreamInfoText.Text = hosting
@@ -230,87 +272,74 @@ public sealed partial class MainWindow : Window
     {
         DeviceList.Children.Clear();
         var hosts = _state.DiscoveredHosts.ToArray();
-        DiscoveryHint.Text = hosts.Length == 0 ? "正在搜索…" : $"发现 {hosts.Length} 台";
-
-        foreach (var host in hosts)
-        {
-            var row = new Border
-            {
-                Background = new SolidColorBrush(Color.FromArgb(18, 255, 255, 255)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(46, 255, 255, 255)),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(16),
-                Padding = new Thickness(16, 14, 16, 14)
-            };
-
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var badge = new Border
-            {
-                Width = 40,
-                Height = 40,
-                CornerRadius = new CornerRadius(12),
-                Background = new SolidColorBrush(Color.FromArgb(36, 100, 210, 255)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(70, 255, 255, 255)),
-                BorderThickness = new Thickness(1),
-                Margin = new Thickness(0, 0, 14, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock
-                {
-                    Text = string.IsNullOrEmpty(host.Name) ? "PC" : host.Name[..1].ToUpperInvariant(),
-                    Foreground = (Brush)Application.Current.Resources["TextMainBrush"],
-                    FontSize = 17,
-                    FontWeight = FontWeights.SemiBold,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center
-                }
-            };
-            Grid.SetColumn(badge, 0);
-            grid.Children.Add(badge);
-
-            var text = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock
-            {
-                Text = host.Name,
-                Foreground = (Brush)Application.Current.Resources["TextMainBrush"],
-                FontSize = 14,
-                FontWeight = FontWeights.SemiBold
-            });
-            text.Children.Add(new TextBlock
-            {
-                Text = $"{host.Address}:{host.Port} · Windows 主机",
-                Foreground = (Brush)Application.Current.Resources["TextDimBrush"],
-                FontSize = 11
-            });
-
-            var connect = new Button
-            {
-                Content = "连接",
-                Style = (Style)Application.Current.Resources["PrimaryButtonStyle"],
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            connect.Click += async (_, _) => await ShowPinDialogAsync(host);
-            Grid.SetColumn(connect, 2);
-
-            Grid.SetColumn(text, 1);
-            grid.Children.Add(text);
-            grid.Children.Add(connect);
-            row.Child = grid;
-            DeviceList.Children.Add(row);
-        }
+        DiscoveryHint.Text = hosts.Length == 0 ? "搜索中…" : $"{hosts.Length} 台";
 
         if (hosts.Length == 0)
         {
             DeviceList.Children.Add(new TextBlock
             {
-                Text = "未发现主机。请确认电脑已开启共享，并处于同一局域网。",
-                Foreground = (Brush)Application.Current.Resources["TextDimBrush"],
-                FontSize = 12,
-                TextWrapping = TextWrapping.Wrap
+                Text = "未发现设备",
+                FontSize = 11,
+                Margin = new Thickness(10, 2, 0, 0),
+                Foreground = _textDim
             });
+            return;
+        }
+
+        foreach (var host in hosts)
+        {
+            var content = new Grid { ColumnSpacing = 10 };
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            var badge = new Border
+            {
+                Width = 26,
+                Height = 26,
+                CornerRadius = new CornerRadius(8),
+                Background = _accent,
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = string.IsNullOrEmpty(host.Name) ? "PC" : host.Name[..1].ToUpperInvariant(),
+                    Foreground = _primaryText,
+                    FontSize = 12,
+                    FontWeight = FontWeights.SemiBold,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                }
+            };
+            content.Children.Add(badge);
+
+            var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(new TextBlock
+            {
+                Text = host.Name,
+                Foreground = _textMain,
+                FontSize = 13,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            text.Children.Add(new TextBlock
+            {
+                Text = host.Address,
+                Foreground = _textDim,
+                FontSize = 10
+            });
+            Grid.SetColumn(text, 1);
+            content.Children.Add(text);
+
+            var row = new Button
+            {
+                Content = content,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Background = new SolidColorBrush(Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(10, 7, 10, 7)
+            };
+            row.Click += async (_, _) => await ShowPinDialogAsync(host);
+            DeviceList.Children.Add(row);
         }
     }
 
@@ -333,7 +362,7 @@ public sealed partial class MainWindow : Window
                     new TextBlock
                     {
                         Text = "在电脑主机上查看 6 位配对码并输入。",
-                        Foreground = (Brush)Application.Current.Resources["TextDimBrush"],
+                        Foreground = _textDim,
                         TextWrapping = TextWrapping.Wrap
                     },
                     pinBox
