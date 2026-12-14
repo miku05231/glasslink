@@ -43,6 +43,7 @@ public sealed class ClientSession : IDisposable
     public bool IsConnected => _running && _tcp.Connected;
 
     public event Action<DecodedFrame>? FrameReady;
+    public event Action<byte[], long>? AudioReceived;
     public event Action<DisplayMessage>? DisplayReceived;
     public event Action<StatsMessage>? StatsReceived;
     public event Action<StatsMessage>? LocalStats;
@@ -96,6 +97,10 @@ public sealed class ClientSession : IDisposable
                     {
                         FrameReady?.Invoke(frame);
                     }
+                }
+                else if (header.Type == PacketType.Audio)
+                {
+                    AudioReceived?.Invoke(payload, header.PtsUs);
                 }
                 else if (header.Type == PacketType.Control)
                 {

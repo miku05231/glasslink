@@ -20,15 +20,18 @@ namespace GlassLink.Core.Net;
 public sealed class HostServer : IDisposable
 {
     private readonly object _clientsGate = new();
+    private readonly object _audioGate = new();
     private readonly List<ClientLink> _clients = new();
     private readonly X509Certificate2 _certificate;
     private CancellationTokenSource? _cts;
     private TcpListener? _listener;
     private ScreenEncoder? _encoder;
+    private AudioStreamer? _audio;
     private MonitorInfo? _monitor;
     private int _fps = 60;
     private int _width;
     private int _height;
+    private bool _audioEnabled;
 
     public HostServer()
     {
@@ -41,6 +44,7 @@ public sealed class HostServer : IDisposable
     public string Name { get; set; } = Environment.MachineName;
     public bool IsRunning => _listener != null;
     public bool IsStreaming => _encoder?.IsRunning == true;
+    public bool AudioEnabled => _audioEnabled;
     public MonitorInfo? Monitor => _monitor;
     public int Width => _width;
     public int Height => _height;
@@ -61,6 +65,7 @@ public sealed class HostServer : IDisposable
     public event Action<string>? StatusChanged;
     public event Action<StatsMessage>? StatsReceived;
     public event Action<string>? Faulted;
+    public event Action<string>? AudioLog;
 
     public void Start(int port = 45833)
     {
@@ -128,10 +133,110 @@ public sealed class HostServer : IDisposable
 
     public void StopStream()
     {
+        SetAudioEnabled(false);
         _encoder?.Dispose();
         _encoder = null;
         _monitor = null;
         StatusChanged?.Invoke("已停止串流");
+    }
+
+    public bool SetAudioEnabled(bool enabled)
+    {
+        lock (_audioGate)
+        {
+            return SetAudioEnabledLocked(enabled);
+        }
+    }
+
+    private bool SetAudioEnabledLocked(bool enabled)
+    {
+        if (!enabled)
+        {
+            if (_audio == null)
+            {
+                _audioEnabled = false;
+                return true;
+            }
+
+            var audio = _audio;
+            _audio = null;
+            _audioEnabled = false;
+            audio.PacketReady -= OnAudioPacket;
+            audio.Stats -= OnAudioStats;
+            audio.Faulted -= OnAudioFaulted;
+            audio.Dispose();
+            AudioLog?.Invoke("audio capture stopped");
+            return true;
+        }
+
+        if (_audio != null)
+        {
+            _audioEnabled = true;
+            return true;
+        }
+
+        var streamer = new AudioStreamer();
+        streamer.PacketReady += OnAudioPacket;
+        streamer.Stats += OnAudioStats;
+        streamer.Faulted += OnAudioFaulted;
+        if (!streamer.Start())
+        {
+            streamer.Dispose();
+            AudioLog?.Invoke("audio capture failed: " + (streamer.LastError ?? "unknown"));
+            _audioEnabled = false;
+            return false;
+        }
+
+        _audio = streamer;
+        _audioEnabled = true;
+        AudioLog?.Invoke($"audio capture start device=\"{streamer.DeviceName}\" {streamer.SourceSampleRate}Hz/{streamer.SourceChannels}ch -> 48000Hz/2ch opus 20ms");
+        return true;
+    }
+
+    private void OnAudioPacket(AudioPacket packet)
+    {
+        var header = new byte[PacketHeader.Size];
+        new PacketHeader(
+            PacketType.Audio,
+            PacketFlags.None,
+            packet.Data.Length,
+            packet.PtsUs,
+            AudioFormat.SampleRate,
+            AudioFormat.Channels,
+            0,
+            0).Write(header);
+
+        lock (_clientsGate)
+        {
+            foreach (var client in _clients)
+            {
+                client.EnqueueAudio(header, packet.Data);
+            }
+        }
+    }
+
+    private void OnAudioStats(AudioStreamStats stats)
+    {
+        long dropped;
+        int clients;
+        lock (_clientsGate)
+        {
+            dropped = 0;
+            foreach (var client in _clients)
+            {
+                dropped += client.DroppedAudio;
+            }
+
+            clients = _clients.Count;
+        }
+
+        AudioLog?.Invoke($"audio tx frames={stats.Frames} bytes={stats.Bytes} rms={stats.RmsDb:F1}dB drop={dropped} clients={clients}");
+    }
+
+    private void OnAudioFaulted(string message)
+    {
+        AudioLog?.Invoke("audio capture fault: " + message);
+        Task.Run(() => SetAudioEnabled(false));
     }
 
     public void RequestKeyFrame() => _encoder?.RequestKeyFrame();
@@ -315,6 +420,7 @@ public sealed class HostServer : IDisposable
 
     public void Stop()
     {
+        SetAudioEnabled(false);
         _cts?.Cancel();
         _listener?.Stop();
         _listener = null;
@@ -349,10 +455,14 @@ public sealed class HostServer : IDisposable
 
 internal sealed class ClientLink : IDisposable
 {
+    private const int MaxAudioQueue = 6;
+
     private readonly object _gate = new();
     private readonly Queue<(byte[] Header, byte[]? Payload)> _queue = new();
+    private readonly Queue<(byte[] Header, byte[] Payload)> _audio = new();
     private readonly Thread _sender;
     private volatile bool _running = true;
+    private long _droppedAudio;
 
     public ClientLink(SslStream stream, string name)
     {
@@ -361,13 +471,15 @@ internal sealed class ClientLink : IDisposable
         _sender = new Thread(SendLoop)
         {
             IsBackground = true,
-            Name = "GlassLink.ClientSend"
+            Name = "GlassLink.ClientSend",
+            Priority = ThreadPriority.AboveNormal
         };
         _sender.Start();
     }
 
     public SslStream Stream { get; }
     public string Name { get; }
+    public long DroppedAudio => Interlocked.Read(ref _droppedAudio);
 
     public void StartSendLoop(CancellationToken token)
     {
@@ -415,6 +527,21 @@ internal sealed class ClientLink : IDisposable
         }
     }
 
+    public void EnqueueAudio(byte[] header, byte[] payload)
+    {
+        lock (_gate)
+        {
+            if (_audio.Count >= MaxAudioQueue)
+            {
+                _audio.Dequeue();
+                Interlocked.Increment(ref _droppedAudio);
+            }
+
+            _audio.Enqueue((header, payload));
+            Monitor.Pulse(_gate);
+        }
+    }
+
     private void SendLoop()
     {
         try
@@ -424,7 +551,7 @@ internal sealed class ClientLink : IDisposable
                 (byte[] Header, byte[]? Payload) item;
                 lock (_gate)
                 {
-                    while (_queue.Count == 0 && _running)
+                    while (_queue.Count == 0 && _audio.Count == 0 && _running)
                     {
                         Monitor.Wait(_gate, 500);
                     }
@@ -434,7 +561,7 @@ internal sealed class ClientLink : IDisposable
                         return;
                     }
 
-                    item = _queue.Dequeue();
+                    item = _audio.Count > 0 ? _audio.Dequeue() : _queue.Dequeue();
                 }
 
                 Stream.Write(item.Header);

@@ -8,7 +8,8 @@ namespace GlassLink.Core.Net;
 public enum PacketType : byte
 {
     Video = 1,
-    Control = 2
+    Control = 2,
+    Audio = 3
 }
 
 [Flags]

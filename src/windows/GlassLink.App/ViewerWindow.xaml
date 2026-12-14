@@ -30,6 +30,7 @@
                     <TextBlock x:Name="SubText" Text="TLS 1.3 · 局域网" FontSize="10" Foreground="{StaticResource TextDimBrush}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="AudioButton" Content="声音" Style="{StaticResource GlassButton}" Click="Audio_Click" />
                     <Button x:Name="FullscreenButton" Content="全屏" Style="{StaticResource GlassButton}" Click="Fullscreen_Click" />
                     <Button Content="关闭" Style="{StaticResource GlassButton}" Click="Close_Click" />
                 </StackPanel>
@@ -46,7 +47,10 @@
             BorderBrush="#22FFFFFF"
             BorderThickness="1">
             <Grid>
-                <TextBlock x:Name="StatsText" Text="等待画面…" FontSize="11" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                    <TextBlock x:Name="StatsText" Text="等待画面…" FontSize="11" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="AudioText" Text="" FontSize="11" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
+                </StackPanel>
                 <TextBlock Text="指针移入窗口即可操作副屏 · Esc 关闭" HorizontalAlignment="Right" FontSize="10" Foreground="{StaticResource TextDimBrush}" />
             </Grid>
         </Border>
