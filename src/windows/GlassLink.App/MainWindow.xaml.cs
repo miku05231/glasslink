@@ -24,6 +24,7 @@ public sealed partial class MainWindow : Window
     private readonly List<Window> _viewers = new();
     private bool _syncingUi;
     private string _displaySignature = string.Empty;
+    private bool _syncingAudio;
 
     public MainWindow()
     {
@@ -105,6 +106,11 @@ public sealed partial class MainWindow : Window
                 : "当前：未监听";
             HostDisplayCombo.IsEnabled = hosting;
             SyncHostDisplayCombo();
+
+            _syncingAudio = true;
+            AudioToggle.IsOn = _state.AudioEnabled;
+            AudioToggle.IsEnabled = hosting;
+            _syncingAudio = false;
         }
         finally
         {
@@ -294,6 +300,27 @@ public sealed partial class MainWindow : Window
     }
 
     private int SelectedFps() => FpsCombo.SelectedIndex == 1 ? 144 : 60;
+
+    private void AudioToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingAudio)
+        {
+            return;
+        }
+
+        var enabled = AudioToggle.IsOn;
+        var ok = _state.SetAudio(enabled, out var message);
+        Program.Log($"audio toggle {enabled} ok={ok} {message}");
+        if (!ok)
+        {
+            _syncingAudio = true;
+            AudioToggle.IsOn = !enabled;
+            _syncingAudio = false;
+            _ = ShowErrorAsync("无法传输声音", message);
+        }
+
+        UpdateUi();
+    }
 
     private async void StartVirtual_Click(object sender, RoutedEventArgs e)
     {

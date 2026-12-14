@@ -41,6 +41,7 @@ public sealed class AppState : IDisposable
 
             Changed?.Invoke();
         };
+        Host.AudioLog += message => Program.Log("host " + message);
         Discovery.HostFound += host =>
         {
             if (LocalAddresses.Contains(host.Address) || string.Equals(host.Name, Environment.MachineName, StringComparison.OrdinalIgnoreCase))
@@ -78,6 +79,7 @@ public sealed class AppState : IDisposable
     public IReadOnlyList<MonitorInfo> Displays => Host.Displays;
     public int SelectedDisplayIndex => Host.SelectedDisplayIndex;
     public bool HasVirtualDisplay => _virtualDisplay != null;
+    public bool AudioEnabled => Host.AudioEnabled;
     public string Pin => Host.Pin;
     public int Clients => Host.ClientCount;
     public int Port { get; } = ResolvePort();
@@ -350,6 +352,24 @@ public sealed class AppState : IDisposable
 
         Status = "已停止共享";
         Changed?.Invoke();
+    }
+
+    public bool SetAudio(bool enabled, out string message)
+    {
+        message = string.Empty;
+        if (enabled && !Host.IsStreaming)
+        {
+            message = "请先开始共享画面";
+            return false;
+        }
+
+        if (Host.SetAudioEnabled(enabled))
+        {
+            return true;
+        }
+
+        message = "没有可用的系统声音输出设备";
+        return false;
     }
 
     public string DriverStatus()

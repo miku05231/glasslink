@@ -110,6 +110,11 @@
                                             </ComboBox>
                                             <TextBlock Text="144Hz 需客户端屏幕支持，码率自动提高到 35 Mbps" FontSize="11" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
                                         </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                            <TextBlock Text="传输声音" FontSize="12" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
+                                            <ToggleSwitch x:Name="AudioToggle" OnContent="开" OffContent="关" MinWidth="0" Toggled="AudioToggle_Toggled" />
+                                            <TextBlock Text="把电脑正在播放的声音一起送过去（Opus 72kbps）" FontSize="11" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
+                                        </StackPanel>
                                         <StackPanel x:Name="PinPanel" Orientation="Horizontal" Spacing="10" Visibility="Collapsed" VerticalAlignment="Center">
                                             <TextBlock Text="配对码" FontSize="12" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
                                             <TextBlock x:Name="PinText" Text="——————" FontSize="26" FontFamily="Consolas" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />

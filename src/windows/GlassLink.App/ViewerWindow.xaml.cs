@@ -40,6 +40,9 @@ public sealed partial class ViewerWindow : Window
     private bool _loggedFirstFrame;
     private bool _syncingDisplay;
     private int _currentDisplayIndex = -1;
+    private AudioPlayer? _audio;
+    private bool _audioMuted;
+    private bool _loggedFirstAudio;
 
     public ViewerWindow(string host, int port, string pin)
     {
@@ -102,6 +105,7 @@ public sealed partial class ViewerWindow : Window
                 AutoSizeToVideo();
             });
             _session.DisplaysReceived += displays => _dispatcher.TryEnqueue(() => ApplyDisplays(displays));
+            _session.AudioReceived += OnAudioPacket;
             _session.LocalStats += stats => _dispatcher.TryEnqueue(() =>
             {
                 _lastDecodeMs = stats.DecodeMs;
@@ -419,6 +423,59 @@ public sealed partial class ViewerWindow : Window
         return false;
     }
 
+    private void OnAudioPacket(byte[] data, long ptsUs)
+    {
+        try
+        {
+            var player = _audio;
+            if (player == null)
+            {
+                player = new AudioPlayer();
+                player.IsMuted = _audioMuted;
+                player.Stats += OnAudioStats;
+                _audio = player;
+                Program.Log($"audio out opened device=\"{player.OutputDevice}\" latency={player.LatencyMs}ms");
+            }
+
+            player.Push(data, ptsUs);
+            if (!_loggedFirstAudio)
+            {
+                _loggedFirstAudio = true;
+                Program.Log($"audio rx first packet bytes={data.Length} ptsUs={ptsUs}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Program.Log("audio out failed: " + ex.Message);
+            _audio?.Dispose();
+            _audio = null;
+        }
+    }
+
+    private void OnAudioStats(AudioPlayerStats stats)
+    {
+        Program.Log($"audio rx packets={stats.Received} dropped={stats.Dropped} underrun={stats.Underruns} played={stats.PlayedFrames} buffered={stats.BufferedMs}ms rms={stats.RmsDb:F1}dB");
+        _dispatcher.TryEnqueue(() =>
+        {
+            AudioText.Text = _audioMuted
+                ? $"声音已静音 · 收 {stats.Received}"
+                : $"声音 48kHz · 收 {stats.Received} · 欠载 {stats.Underruns} · {stats.RmsDb:F0} dB";
+        });
+    }
+
+    private void Audio_Click(object sender, RoutedEventArgs e)
+    {
+        _audioMuted = !_audioMuted;
+        if (_audio != null)
+        {
+            _audio.IsMuted = _audioMuted;
+        }
+
+        AudioButton.Content = _audioMuted ? "已静音" : "声音";
+        AudioText.Text = _audioMuted ? "声音已静音" : string.Empty;
+        Program.Log("audio mute " + _audioMuted);
+    }
+
     private void Fullscreen_Click(object sender, RoutedEventArgs e)
     {
         if (_fullscreen)
@@ -449,6 +506,13 @@ public sealed partial class ViewerWindow : Window
     {
         _session?.Dispose();
         _session = null;
+        if (_audio != null)
+        {
+            _audio.Dispose();
+            _audio = null;
+            Program.Log("audio out closed");
+        }
+
         _presenter.Dispose();
     }
 }
