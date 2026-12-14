@@ -82,52 +82,77 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Spacing="16">
                             <StackPanel Spacing="4">
-                                <TextBlock Text="设备" Style="{StaticResource H1}" />
-                                <TextBlock Text="局域网内发现主机，或把本机变成副屏。" Style="{StaticResource Caption}" />
+                                <TextBlock Text="远程协助" Style="{StaticResource H1}" />
+                                <TextBlock Text="把对方电脑的画面接到本机，或者让别人连进来操作这台电脑。" Style="{StaticResource Caption}" />
                             </StackPanel>
 
-                            <Border Style="{StaticResource GlassCardStyle}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.15*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <Border Style="{StaticResource GlassCardStyle}">
+                                    <StackPanel Spacing="14">
+                                        <TextBlock Text="本机识别码" Style="{StaticResource H2}" />
+
+                                        <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                                            <StackPanel x:Name="PinPanel" Spacing="2" VerticalAlignment="Center">
+                                                <TextBlock x:Name="PinText" Text="——————" FontSize="40" FontFamily="Consolas" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+                                                <TextBlock Text="对方连接时输入这 6 位" FontSize="11" Foreground="{StaticResource TextDimBrush}" />
+                                            </StackPanel>
+                                            <Button
+                                                x:Name="CopyPinButton"
+                                                Content="复制"
+                                                Style="{StaticResource GlassButton}"
+                                                VerticalAlignment="Center"
+                                                Click="CopyPin_Click" />
+                                        </StackPanel>
+
+                                        <Grid ColumnSpacing="20">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Text="状态" FontSize="11" Foreground="{StaticResource TextDimBrush}" />
+                                                <TextBlock x:Name="HostingStateText" Text="未共享" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextMainBrush}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Spacing="2">
+                                                <TextBlock Text="画面" FontSize="11" Foreground="{StaticResource TextDimBrush}" />
+                                                <TextBlock x:Name="StreamInfoText" Text="—" FontSize="13" Foreground="{StaticResource TextMainBrush}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" Spacing="2">
+                                                <TextBlock Text="会话" FontSize="11" Foreground="{StaticResource TextDimBrush}" />
+                                                <TextBlock x:Name="ClientCountText" Text="0 个连接" FontSize="13" Foreground="{StaticResource TextMainBrush}" />
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <StackPanel Spacing="8">
+                                            <Button x:Name="StartVirtualButton" Content="添加虚拟显示器" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Stretch" Click="StartVirtual_Click" />
+                                            <Grid ColumnSpacing="8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Button Content="镜像本机屏幕" Style="{StaticResource GlassButton}" HorizontalAlignment="Stretch" Click="Mirror_Click" />
+                                                <Button Grid.Column="1" Content="停止共享" Style="{StaticResource GlassButton}" HorizontalAlignment="Stretch" Click="Stop_Click" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Grid.Column="1" Style="{StaticResource GlassCardStyle}">
                                     <StackPanel Spacing="12">
-                                        <TextBlock Text="把手机或笔记本变成副屏" Style="{StaticResource H2}" />
-                                        <TextBlock
-                                            Text="在 Windows 中新增一块真正的虚拟显示器，系统显示设置里可自由排列。手机端全屏接收，触摸即可操作。"
-                                            Style="{StaticResource Caption}" />
-                                        <StackPanel Orientation="Horizontal" Spacing="10">
-                                            <Button x:Name="StartVirtualButton" Content="添加虚拟显示器" Style="{StaticResource PrimaryButtonStyle}" Click="StartVirtual_Click" />
-                                            <Button Content="镜像本机屏幕" Style="{StaticResource GlassButton}" Click="Mirror_Click" />
-                                            <Button Content="停止共享" Style="{StaticResource GlassButton}" Click="Stop_Click" />
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                            <TextBlock Text="虚拟屏帧率" FontSize="12" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
-                                            <ComboBox x:Name="FpsCombo" SelectedIndex="0" Width="110">
-                                                <ComboBoxItem Content="60 Hz" />
-                                                <ComboBoxItem Content="144 Hz" />
-                                            </ComboBox>
-                                            <TextBlock Text="144Hz 需客户端屏幕支持，码率自动提高到 35 Mbps" FontSize="11" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                            <TextBlock Text="传输声音" FontSize="12" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
-                                            <ToggleSwitch x:Name="AudioToggle" OnContent="开" OffContent="关" MinWidth="0" Toggled="AudioToggle_Toggled" />
-                                            <TextBlock Text="把电脑正在播放的声音一起送过去（Opus 72kbps）" FontSize="11" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                        <StackPanel x:Name="PinPanel" Orientation="Horizontal" Spacing="10" Visibility="Collapsed" VerticalAlignment="Center">
-                                            <TextBlock Text="配对码" FontSize="12" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="PinText" Text="——————" FontSize="26" FontFamily="Consolas" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
-                                            <TextBlock Text="在手机 App 中输入" FontSize="12" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
-                                        </StackPanel>
+                                        <TextBlock Text="连接其他电脑" Style="{StaticResource H2}" />
+                                        <TextBlock Text="填对方电脑的 IP 和它屏幕上的识别码，连上后鼠标移进窗口就能直接操作。" Style="{StaticResource Caption}" />
+                                        <TextBox x:Name="ManualIp" PlaceholderText="对方 IP，例如 192.168.10.16" />
+                                        <PasswordBox x:Name="ManualPin" PlaceholderText="6 位识别码" MaxLength="6" />
+                                        <Button Content="连接" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Stretch" Click="ManualConnect_Click" />
                                     </StackPanel>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6" Margin="24,0,0,0">
-                                        <TextBlock x:Name="HostingStateText" Text="未共享" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextMainBrush}" />
-                                        <TextBlock x:Name="StreamInfoText" Text="—" FontSize="12" Foreground="{StaticResource TextDimBrush}" />
-                                        <TextBlock x:Name="ClientCountText" Text="0 个连接" FontSize="12" Foreground="{StaticResource TextDimBrush}" />
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
+                                </Border>
+                            </Grid>
 
                             <Border Style="{StaticResource GlassCardStyle}">
                                 <StackPanel Spacing="12">
@@ -136,16 +161,6 @@
                                         <TextBlock x:Name="DiscoveryHint" Text="正在搜索…" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource TextDimBrush}" />
                                     </Grid>
                                     <StackPanel x:Name="DeviceList" Spacing="8" />
-                                    <Grid ColumnSpacing="8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="140" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBox x:Name="ManualIp" PlaceholderText="电脑 IP，例如 192.168.10.16" />
-                                        <PasswordBox x:Name="ManualPin" Grid.Column="1" PlaceholderText="6 位配对码" />
-                                        <Button Grid.Column="2" Content="连接" Style="{StaticResource PrimaryButtonStyle}" Click="ManualConnect_Click" />
-                                    </Grid>
                                 </StackPanel>
                             </Border>
 
@@ -155,15 +170,15 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <Border Style="{StaticResource GlassCardStyle}">
-                                    <StackPanel Spacing="8">
-                                        <TextBlock Text="手机投屏到电脑" Style="{StaticResource H2}" />
-                                        <TextBlock Text="在手机端选择「投屏」，画面会出现在 GlassLink 的玻璃窗口里。" Style="{StaticResource Caption}" />
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="让对方看到这台电脑" Style="{StaticResource H2}" />
+                                        <TextBlock Text="对方在「连接其他电脑」里填这台机器的 IP 和上面的识别码，就能看到并操作本机屏幕。" Style="{StaticResource Caption}" />
                                     </StackPanel>
                                 </Border>
                                 <Border Grid.Column="1" Style="{StaticResource GlassCardStyle}">
-                                    <StackPanel Spacing="8">
-                                        <TextBlock Text="原生排列" Style="{StaticResource H2}" />
-                                        <TextBlock Text="虚拟屏就是一块真正的显示器，可在「设置 → 系统 → 显示」中拖动位置、改分辨率和方向。" Style="{StaticResource Caption}" />
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="把手机当副屏" Style="{StaticResource H2}" />
+                                        <TextBlock Text="在本机加一块虚拟显示器，手机端选「连接电脑副屏」输入识别码，就是一块真正的扩展屏。" Style="{StaticResource Caption}" />
                                     </StackPanel>
                                 </Border>
                             </Grid>
@@ -188,6 +203,23 @@
                                         <Button Content="停止共享" Style="{StaticResource GlassButton}" Click="Stop_Click" />
                                         <Button Content="打开显示设置" Style="{StaticResource GlassButton}" Click="OpenDisplaySettings_Click" />
                                     </StackPanel>
+                                    <Grid ColumnSpacing="28">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                            <TextBlock Text="虚拟屏帧率" FontSize="12" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
+                                            <ComboBox x:Name="FpsCombo" SelectedIndex="0" Width="110">
+                                                <ComboBoxItem Content="60 Hz" />
+                                                <ComboBoxItem Content="144 Hz" />
+                                            </ComboBox>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                            <TextBlock Text="传输声音" FontSize="12" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
+                                            <ToggleSwitch x:Name="AudioToggle" OnContent="开" OffContent="关" MinWidth="0" Toggled="AudioToggle_Toggled" />
+                                        </StackPanel>
+                                    </Grid>
                                     <Grid ColumnSpacing="24">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />

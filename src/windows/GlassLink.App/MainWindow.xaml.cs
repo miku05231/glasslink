@@ -10,6 +10,7 @@ using DispatcherQueue = Microsoft.UI.Dispatching.DispatcherQueue;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.ApplicationModel.DataTransfer;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 using Windows.System;
@@ -74,21 +75,47 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void CopyPin_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_state.IsHosting && !_state.IsListening)
+        {
+            return;
+        }
+
+        try
+        {
+            var package = new DataPackage();
+            package.SetText(_state.Pin);
+            Clipboard.SetContent(package);
+            TitleStatus.Text = "识别码已复制";
+        }
+        catch (Exception ex)
+        {
+            Program.Log("copy pin failed: " + ex.Message);
+        }
+    }
+
     private void UpdateUi()
     {
         TitleStatus.Text = _state.Status;
-        SidebarPin.Text = _state.IsHosting ? _state.Pin : "—";
+        var pinReady = _state.IsHosting || _state.IsListening;
+        SidebarPin.Text = pinReady ? _state.Pin : "—";
         var driver = _state.DriverStatus();
         DriverText.Text = driver;
         HostDriverText.Text = driver;
 
         var hosting = _state.IsHosting;
-        PinPanel.Visibility = hosting ? Visibility.Visible : Visibility.Collapsed;
-        PinText.Text = _state.Pin;
+        PinPanel.Visibility = Visibility.Visible;
+        PinText.Text = pinReady ? _state.Pin : "未开启";
+        PinText.FontSize = pinReady ? 40 : 22;
+        PinText.Foreground = pinReady
+            ? (Brush)Application.Current.Resources["AccentBrush"]
+            : (Brush)Application.Current.Resources["TextDimBrush"];
+        CopyPinButton.IsEnabled = pinReady;
         HostPinText.Text = hosting ? _state.Pin : "—";
         HostingStateText.Text = hosting ? "正在共享" : "未共享";
         StreamInfoText.Text = hosting
-            ? $"{_state.Host.Width}×{_state.Host.Height}@{_state.Host.Fps} · {_state.Host.Monitor?.Description}"
+            ? $"{_state.Host.Width}×{_state.Host.Height}@{_state.Host.Fps}"
             : "—";
         ClientCountText.Text = $"{_state.Clients} 个连接";
         HostClientsText.Text = _state.Clients.ToString();
@@ -212,15 +239,39 @@ public sealed partial class MainWindow : Window
                 Background = new SolidColorBrush(Color.FromArgb(18, 255, 255, 255)),
                 BorderBrush = new SolidColorBrush(Color.FromArgb(46, 255, 255, 255)),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(14),
-                Padding = new Thickness(14, 10, 14, 10)
+                CornerRadius = new CornerRadius(16),
+                Padding = new Thickness(16, 14, 16, 14)
             };
 
             var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            var text = new StackPanel { Spacing = 2 };
+            var badge = new Border
+            {
+                Width = 40,
+                Height = 40,
+                CornerRadius = new CornerRadius(12),
+                Background = new SolidColorBrush(Color.FromArgb(36, 100, 210, 255)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(70, 255, 255, 255)),
+                BorderThickness = new Thickness(1),
+                Margin = new Thickness(0, 0, 14, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = string.IsNullOrEmpty(host.Name) ? "PC" : host.Name[..1].ToUpperInvariant(),
+                    Foreground = (Brush)Application.Current.Resources["TextMainBrush"],
+                    FontSize = 17,
+                    FontWeight = FontWeights.SemiBold,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                }
+            };
+            Grid.SetColumn(badge, 0);
+            grid.Children.Add(badge);
+
+            var text = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock
             {
                 Text = host.Name,
@@ -242,8 +293,9 @@ public sealed partial class MainWindow : Window
                 VerticalAlignment = VerticalAlignment.Center
             };
             connect.Click += async (_, _) => await ShowPinDialogAsync(host);
-            Grid.SetColumn(connect, 1);
+            Grid.SetColumn(connect, 2);
 
+            Grid.SetColumn(text, 1);
             grid.Children.Add(text);
             grid.Children.Add(connect);
             row.Child = grid;
