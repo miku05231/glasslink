@@ -10,7 +10,7 @@ public sealed class SystemAudioCapture : IDisposable
     public const int Channels = 2;
 
     private readonly object _gate = new();
-    private WasapiLoopbackCapture? _capture;
+    private WasapiCapture? _capture;
     private MMDevice? _device;
     private float[] _floats = Array.Empty<float>();
     private float[] _stereo = Array.Empty<float>();
@@ -47,14 +47,13 @@ public sealed class SystemAudioCapture : IDisposable
             }
 
             DeviceName = _device.FriendlyName;
-            var capture = new WasapiLoopbackCapture(_device);
-            var format = capture.WaveFormat;
+            var mix = _device.AudioClient.MixFormat;
+            var format = mix is WaveFormatExtensible extensible ? extensible.ToStandardWaveFormat() : mix;
             if (format.Encoding != WaveFormatEncoding.IeeeFloat || format.BitsPerSample != 32 || format.Channels < 1)
             {
-                capture.Dispose();
                 _device.Dispose();
                 _device = null;
-                Faulted?.Invoke($"不支持的采集格式 {format}");
+                Faulted?.Invoke($"不支持的采集格式 {mix}");
                 return false;
             }
 
@@ -62,11 +61,16 @@ public sealed class SystemAudioCapture : IDisposable
             SourceChannels = format.Channels;
             _previous = new float[Channels];
             _position = 0;
-            capture.DataAvailable += OnDataAvailable;
-            capture.RecordingStopped += OnRecordingStopped;
+
+            var capture = StartCapture(_device, eventSync: true) ?? StartCapture(_device, eventSync: false);
+            if (capture == null)
+            {
+                Faulted?.Invoke("无法启动系统声音回环采集");
+                return false;
+            }
+
             _capture = capture;
             _running = true;
-            capture.StartRecording();
             return true;
         }
         catch (Exception ex)
@@ -76,6 +80,38 @@ public sealed class SystemAudioCapture : IDisposable
             Faulted?.Invoke(ex.Message);
             return false;
         }
+    }
+
+    private WasapiCapture? StartCapture(MMDevice device, bool eventSync)
+    {
+        var capture = new LowLatencyLoopbackCapture(device, eventSync, 20);
+        capture.DataAvailable += OnDataAvailable;
+        capture.RecordingStopped += OnRecordingStopped;
+        try
+        {
+            capture.StartRecording();
+            return capture;
+        }
+        catch
+        {
+            capture.DataAvailable -= OnDataAvailable;
+            capture.RecordingStopped -= OnRecordingStopped;
+            capture.Dispose();
+            return null;
+        }
+    }
+
+    private sealed class LowLatencyLoopbackCapture : WasapiCapture
+    {
+        public LowLatencyLoopbackCapture(MMDevice device, bool eventSync, int bufferMs)
+            : base(device, eventSync, bufferMs)
+        {
+            var mix = device.AudioClient.MixFormat;
+            WaveFormat = mix is WaveFormatExtensible extensible ? extensible.ToStandardWaveFormat() : mix;
+        }
+
+        protected override AudioClientStreamFlags GetAudioClientStreamFlags()
+            => base.GetAudioClientStreamFlags() | AudioClientStreamFlags.Loopback;
     }
 
     public void Stop()

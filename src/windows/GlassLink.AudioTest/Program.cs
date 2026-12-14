@@ -9,7 +9,36 @@ if (args.Length > 0 && args[0] == "player")
     return RunPlayer(args.Length > 1 ? int.Parse(args[1]) : 10);
 }
 
+if (args.Length > 0 && args[0] == "capture")
+{
+    return RunCapture(args.Length > 1 ? int.Parse(args[1]) : 5);
+}
+
 return RunCodec();
+
+static int RunCapture(int seconds)
+{
+    using var streamer = new AudioStreamer();
+    var packets = 0;
+    var bytes = 0;
+    streamer.PacketReady += packet =>
+    {
+        packets++;
+        bytes += packet.Data.Length;
+    };
+    streamer.Stats += stats => Console.WriteLine($"frames={stats.Frames} bytes={stats.Bytes} rms={stats.RmsDb:F1}dB");
+    if (!streamer.Start())
+    {
+        Console.WriteLine("FAIL start: " + streamer.LastError);
+        return 1;
+    }
+
+    Console.WriteLine($"device=\"{streamer.DeviceName}\" {streamer.SourceSampleRate}Hz/{streamer.SourceChannels}ch");
+    Thread.Sleep(seconds * 1000);
+    streamer.Stop();
+    Console.WriteLine($"packets={packets} bytes={bytes} expected>={seconds * 45}");
+    return packets >= seconds * 45 ? 0 : 1;
+}
 
 static int RunCodec()
 {
