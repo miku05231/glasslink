@@ -175,7 +175,10 @@ Section "GlassLink" SEC_MAIN
     ClearErrors
     FileOpen $0 "$INSTDIR\.glasslink-write-probe" w
     ${If} ${Errors}
-        MessageBox MB_OK|MB_ICONSTOP "无法写入：$\r$\n$INSTDIR$\r$\n$\r$\n请重新运行安装程序，选择一个当前用户有写权限的文件夹（例如「文档」，或 D 盘上自建的文件夹）。C:\Program Files 需要管理员权限。"
+        ${IfNot} ${Silent}
+            MessageBox MB_OK|MB_ICONSTOP "无法写入：$\r$\n$INSTDIR$\r$\n$\r$\n请重新运行安装程序，选择一个当前用户有写权限的文件夹（例如「文档」，或 D 盘上自建的文件夹）。C:\Program Files 需要管理员权限。"
+        ${EndIf}
+        SetErrorLevel 2
         Abort
     ${EndIf}
     FileClose $0
@@ -205,6 +208,17 @@ SectionEnd
 
 Section "Uninstall"
     SetShellVarContext current
+
+    ClearErrors
+    Delete "$INSTDIR\${APP_EXE}"
+    ${If} ${Errors}
+        ${IfNot} ${Silent}
+            MessageBox MB_OK|MB_ICONEXCLAMATION "GlassLink 正在运行，请先退出程序，再重新卸载。"
+        ${EndIf}
+        SetErrorLevel 2
+        Abort
+    ${EndIf}
+
     Delete "$DESKTOP\GlassLink.lnk"
     Delete "$SMPROGRAMS\GlassLink\GlassLink.lnk"
     RMDir "$SMPROGRAMS\GlassLink"
