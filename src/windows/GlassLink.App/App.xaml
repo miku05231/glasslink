@@ -2,7 +2,8 @@
 <Application
     x:Class="GlassLink.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    RequestedTheme="Dark">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -18,9 +19,9 @@
             <SolidColorBrush x:Key="CardBorderBrush" Color="#33FFFFFF" />
 
             <LinearGradientBrush x:Key="WindowFillBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#B305080F" Offset="0" />
-                <GradientStop Color="#B30B1622" Offset="0.55" />
-                <GradientStop Color="#B3120E22" Offset="1" />
+                <GradientStop Color="#F205080F" Offset="0" />
+                <GradientStop Color="#F20B1622" Offset="0.55" />
+                <GradientStop Color="#F2120E22" Offset="1" />
             </LinearGradientBrush>
 
             <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0,0" EndPoint="1,1">
