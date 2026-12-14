@@ -14,6 +14,7 @@ public sealed class VideoSurface : IDisposable
     private ID3D11Device _device = null!;
     private ID3D11DeviceContext _context = null!;
     private IDXGISwapChain1? _swapChain;
+    private IDXGISwapChain2? _swapChain2;
     private ID3D11Texture2D? _texture;
     private ID3D11Texture2D? _backBuffer;
     private int _width;
@@ -24,6 +25,8 @@ public sealed class VideoSurface : IDisposable
     {
         _panel = panel;
         CreateDevice();
+        _panel.CompositionScaleChanged += (_, _) => ApplyTransform();
+        _panel.SizeChanged += (_, _) => ApplyTransform();
     }
 
     public int VideoWidth => _width;
@@ -142,12 +145,42 @@ public sealed class VideoSurface : IDisposable
     {
         var native = WinRT.CastExtensions.As<ISwapChainPanelNative>(_panel);
         native.SetSwapChain(swapChain.NativePointer);
+        _swapChain2?.Dispose();
+        _swapChain2 = swapChain.QueryInterface<IDXGISwapChain2>();
+        ApplyTransform();
+    }
+
+    /// <summary>
+    /// A SwapChainPanel maps swap chain pixels to DIPs one to one, so at any scale
+    /// factor above 100% the picture is blown up by the scale and cropped. Map the
+    /// swap chain onto the panel's pixel size explicitly instead.
+    /// </summary>
+    private void ApplyTransform()
+    {
+        if (_swapChain2 is null || _width <= 0 || _height <= 0)
+        {
+            return;
+        }
+
+        var panelWidth = (float)_panel.ActualWidth;
+        var panelHeight = (float)_panel.ActualHeight;
+        if (panelWidth <= 0 || panelHeight <= 0)
+        {
+            return;
+        }
+
+        var matrix = new System.Numerics.Matrix3x2(
+            panelWidth / _width, 0,
+            0, panelHeight / _height,
+            0, 0);
+        _swapChain2.MatrixTransform = matrix;
     }
 
     public void Dispose()
     {
         _backBuffer?.Dispose();
         _texture?.Dispose();
+        _swapChain2?.Dispose();
         _swapChain?.Dispose();
         _context?.Dispose();
         _device?.Dispose();
