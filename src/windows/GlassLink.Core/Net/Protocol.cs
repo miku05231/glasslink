@@ -91,6 +91,8 @@ public static class ControlTypes
     public const string Welcome = "welcome";
     public const string Denied = "denied";
     public const string Display = "display";
+    public const string Displays = "displays";
+    public const string SelectDisplay = "selectDisplay";
     public const string Input = "input";
     public const string Stats = "stats";
     public const string KeyFrame = "keyframe";
@@ -117,7 +119,27 @@ public sealed record DisplayMessage(
     int Height = 0,
     int Fps = 60,
     int Rotation = 0,
-    bool Interactive = true);
+    bool Interactive = true,
+    int DisplayIndex = 0,
+    string? DisplayName = null);
+
+public sealed record DisplayEntryDto(
+    int Index = 0,
+    string Name = "",
+    string DeviceName = "",
+    int Width = 0,
+    int Height = 0,
+    bool Primary = false,
+    bool Virtual = false,
+    bool Active = false);
+
+public sealed record DisplaysMessage(
+    string Type = ControlTypes.Displays,
+    DisplayEntryDto[]? Displays = null);
+
+public sealed record SelectDisplayMessage(
+    string Type = ControlTypes.SelectDisplay,
+    int Index = 0);
 
 public sealed record InputMessage(
     string Type = ControlTypes.Input,

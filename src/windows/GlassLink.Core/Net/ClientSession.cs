@@ -44,6 +44,7 @@ public sealed class ClientSession : IDisposable
 
     public event Action<DecodedFrame>? FrameReady;
     public event Action<DisplayMessage>? DisplayReceived;
+    public event Action<DisplaysMessage>? DisplaysReceived;
     public event Action<StatsMessage>? StatsReceived;
     public event Action<StatsMessage>? LocalStats;
     public event Action<string>? Closed;
@@ -110,6 +111,13 @@ public sealed class ClientSession : IDisposable
                                 DisplayReceived?.Invoke(display);
                             }
                             break;
+                        case ControlTypes.Displays:
+                            var displays = JsonSerializer.Deserialize<DisplaysMessage>(payload, ControlJson.Options);
+                            if (displays != null)
+                            {
+                                DisplaysReceived?.Invoke(displays);
+                            }
+                            break;
                         case ControlTypes.Stats:
                             var stats = JsonSerializer.Deserialize<StatsMessage>(payload, ControlJson.Options);
                             if (stats != null)
@@ -150,6 +158,8 @@ public sealed class ClientSession : IDisposable
     public void SetOutputSize(int width, int height) => _decoder.SetOutputSize(width, height);
 
     public void SendInput(InputMessage message) => SendControl(message);
+
+    public void SelectDisplay(int index) => SendControl(new SelectDisplayMessage(Index: index));
 
     public void RequestKeyFrame() => SendControl(new KeyFrameMessage());
 

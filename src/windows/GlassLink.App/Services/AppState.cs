@@ -15,11 +15,14 @@ public sealed class AppState : IDisposable
 {
     private readonly object _gate = new();
     private static readonly HashSet<string> LocalAddresses = BuildLocalAddresses();
+    private readonly AppSettings _settings;
     private VirtualDisplaySession? _virtualDisplay;
     private bool _disposed;
 
     public AppState()
     {
+        _settings = SettingsStore.Load();
+        Host.Trace += message => Program.Log("host: " + message);
         Host.StatusChanged += message =>
         {
             lock (_gate)
@@ -70,9 +73,20 @@ public sealed class AppState : IDisposable
     public string Status { get; private set; } = "就绪";
     public string? LastError { get; private set; }
     public bool IsHosting => Host.IsStreaming;
+    public bool IsListening => Host.IsRunning;
+    public bool AllowRemoteControl => _settings.AllowRemoteControl;
+    public IReadOnlyList<MonitorInfo> Displays => Host.Displays;
+    public int SelectedDisplayIndex => Host.SelectedDisplayIndex;
     public bool HasVirtualDisplay => _virtualDisplay != null;
     public string Pin => Host.Pin;
     public int Clients => Host.ClientCount;
+    public int Port { get; } = ResolvePort();
+
+    private static int ResolvePort()
+    {
+        var raw = Environment.GetEnvironmentVariable("GLASSLINK_PORT");
+        return int.TryParse(raw, out var port) && port > 1024 && port < 65536 ? port : 45833;
+    }
 
     public event Action? Changed;
 
@@ -100,6 +114,124 @@ public sealed class AppState : IDisposable
     public void Initialize()
     {
         Discovery.StartClient();
+        if (!_settings.AllowRemoteControl)
+        {
+            return;
+        }
+
+        var ok = StartListening(out var message);
+        Program.Log(ok ? "auto listen started pin=" + Host.Pin : "auto listen failed: " + message);
+        if (!ok)
+        {
+            lock (_gate)
+            {
+                LastError = message;
+            }
+
+            Changed?.Invoke();
+        }
+    }
+
+    public bool SetAllowRemoteControl(bool enabled, out string message)
+    {
+        message = string.Empty;
+        if (enabled)
+        {
+            if (!Host.IsStreaming && !StartListening(out message))
+            {
+                return false;
+            }
+
+            _settings.AllowRemoteControl = true;
+            SettingsStore.Save(_settings);
+            lock (_gate)
+            {
+                Status = "已开启远程控制";
+            }
+
+            Changed?.Invoke();
+            return true;
+        }
+
+        _settings.AllowRemoteControl = false;
+        SettingsStore.Save(_settings);
+        StopHosting();
+        lock (_gate)
+        {
+            Status = "已关闭远程控制";
+        }
+
+        Changed?.Invoke();
+        return true;
+    }
+
+    private bool StartListening(out string message)
+    {
+        message = string.Empty;
+        try
+        {
+            var monitors = DisplayManager.GetMonitors();
+            var monitor = monitors.FirstOrDefault(m => m.IsPrimary)
+                ?? monitors.FirstOrDefault(m => !m.IsVirtualParsec)
+                ?? monitors.FirstOrDefault();
+            if (monitor == null)
+            {
+                message = "没有可用显示器";
+                return false;
+            }
+
+            if (!Host.IsRunning)
+            {
+                Host.Start(Port);
+            }
+
+            Host.Name = Environment.MachineName;
+            var fps = _settings.Fps >= 120 ? 144 : 60;
+            var bitrate = fps >= 120 ? 35000 : 18000;
+            Host.StartStream(monitor, monitor.Rect.Width, monitor.Rect.Height, fps, bitrate);
+
+            Discovery.Stop();
+            Discovery.StartHost(Environment.MachineName, Port);
+
+            lock (_gate)
+            {
+                LastError = null;
+                Status = $"正在监听 · {monitor.Rect.Width}×{monitor.Rect.Height}";
+            }
+
+            Changed?.Invoke();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            message = ex.Message;
+            lock (_gate)
+            {
+                LastError = ex.ToString();
+            }
+
+            Changed?.Invoke();
+            return false;
+        }
+    }
+
+    public bool SelectDisplay(int index, out string message)
+    {
+        message = string.Empty;
+        if (!Host.IsStreaming)
+        {
+            message = "当前没有共享画面";
+            return false;
+        }
+
+        if (!Host.SwitchDisplay(index))
+        {
+            message = "切换显示器失败";
+            return false;
+        }
+
+        Changed?.Invoke();
+        return true;
     }
 
     public bool StartHosting(bool virtualDisplay, int fps, out string message)
@@ -110,8 +242,17 @@ public sealed class AppState : IDisposable
             MonitorInfo? monitor;
             if (virtualDisplay)
             {
-                StopHosting();
+                Program.Log("hosting: stop old virtual stream=" + (Host.Monitor?.IsVirtualParsec == true));
+                if (_virtualDisplay != null || Host.Monitor?.IsVirtualParsec == true)
+                {
+                    Host.StopStream();
+                }
+
+                _virtualDisplay?.Dispose();
+                _virtualDisplay = null;
+                Program.Log("hosting: adding virtual display");
                 _virtualDisplay = VirtualDisplaySession.TryStart(out var error);
+                Program.Log("hosting: virtual display index=" + (_virtualDisplay?.Index.ToString() ?? "none") + " error=" + error);
                 if (_virtualDisplay == null)
                 {
                     message = error;
@@ -119,6 +260,7 @@ public sealed class AppState : IDisposable
                 }
 
                 monitor = _virtualDisplay.WaitForMonitor(TimeSpan.FromSeconds(8));
+                Program.Log("hosting: virtual monitor=" + (monitor?.ToString() ?? "none"));
                 if (monitor == null)
                 {
                     message = "虚拟显示器未出现在系统中";
@@ -127,7 +269,9 @@ public sealed class AppState : IDisposable
                 }
 
                 fps = fps >= 120 ? 144 : 60;
-                if (!DisplayManager.SetMode(monitor.GdiDeviceName, 2560, 1080, fps))
+                var modeSet = DisplayManager.SetMode(monitor.GdiDeviceName, 2560, 1080, fps);
+                Program.Log($"hosting: set mode 2560x1080@{fps} = {modeSet}");
+                if (!modeSet)
                 {
                     fps = 60;
                     DisplayManager.SetMode(monitor.GdiDeviceName, 2560, 1080, 60);
@@ -135,6 +279,7 @@ public sealed class AppState : IDisposable
 
                 Thread.Sleep(900);
                 monitor = DisplayManager.FindParsecMonitor() ?? monitor;
+                Program.Log("hosting: stream monitor=" + monitor);
             }
             else
             {
@@ -148,15 +293,20 @@ public sealed class AppState : IDisposable
 
             if (!Host.IsRunning)
             {
-                Host.Start(45833);
+                Host.Start(Port);
             }
 
             Host.Name = Environment.MachineName;
             var bitrate = fps >= 120 ? 35000 : 18000;
+            Program.Log($"hosting: start stream {monitor.GdiDeviceName} {monitor.Rect.Width}x{monitor.Rect.Height}@{fps}");
             Host.StartStream(monitor, monitor.Rect.Width, monitor.Rect.Height, fps, bitrate);
+            Program.Log("hosting: stream started");
 
             Discovery.Stop();
-            Discovery.StartHost(Environment.MachineName, 45833);
+            Discovery.StartHost(Environment.MachineName, Port);
+
+            _settings.Fps = fps;
+            SettingsStore.Save(_settings);
 
             Status = $"正在串流 {monitor.Rect.Width}×{monitor.Rect.Height}@{fps}";
             Changed?.Invoke();
@@ -165,10 +315,22 @@ public sealed class AppState : IDisposable
         catch (Exception ex)
         {
             message = ex.Message;
+            Program.Log("hosting failed: " + ex);
             LastError = ex.ToString();
             Changed?.Invoke();
             return false;
         }
+    }
+
+    public void StopSharing()
+    {
+        if (_settings.AllowRemoteControl)
+        {
+            _settings.AllowRemoteControl = false;
+            SettingsStore.Save(_settings);
+        }
+
+        StopHosting();
     }
 
     public void StopHosting()

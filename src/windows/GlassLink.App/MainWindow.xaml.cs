@@ -22,6 +22,8 @@ public sealed partial class MainWindow : Window
     private readonly AppState _state = new();
     private readonly DispatcherQueue _dispatcher;
     private readonly List<Window> _viewers = new();
+    private bool _syncingUi;
+    private string _displaySignature = string.Empty;
 
     public MainWindow()
     {
@@ -92,9 +94,103 @@ public sealed partial class MainWindow : Window
         HostResText.Text = hosting ? $"{_state.Host.Width}×{_state.Host.Height}" : "—";
         HostStatusText.Text = _state.Status;
         HostErrorText.Text = _state.LastError ?? string.Empty;
-        StartVirtualButton.IsEnabled = !hosting;
+        StartVirtualButton.IsEnabled = _state.Host.Monitor?.IsVirtualParsec != true;
+
+        _syncingUi = true;
+        try
+        {
+            RemoteControlSwitch.IsOn = _state.AllowRemoteControl;
+            RemoteControlHint.Text = _state.AllowRemoteControl
+                ? (_state.IsListening ? $"正在监听 · 配对码 {_state.Pin}" : "已开启，尚未开始监听")
+                : "当前：未监听";
+            HostDisplayCombo.IsEnabled = hosting;
+            SyncHostDisplayCombo();
+        }
+        finally
+        {
+            _syncingUi = false;
+        }
 
         RebuildDeviceList();
+    }
+
+    private void SyncHostDisplayCombo()
+    {
+        var displays = _state.Displays;
+        var signature = string.Join('|', displays.Select(d =>
+            $"{d.GdiDeviceName}:{d.Rect.Width}x{d.Rect.Height}:{d.IsPrimary}:{d.IsVirtualParsec}"));
+        if (!string.Equals(signature, _displaySignature, StringComparison.Ordinal))
+        {
+            _displaySignature = signature;
+            HostDisplayCombo.Items.Clear();
+            for (var i = 0; i < displays.Count; i++)
+            {
+                var monitor = displays[i];
+                var tags = new List<string>();
+                if (monitor.IsPrimary)
+                {
+                    tags.Add("主屏");
+                }
+
+                if (monitor.IsVirtualParsec)
+                {
+                    tags.Add("虚拟屏");
+                }
+
+                var name = string.IsNullOrWhiteSpace(monitor.Description) ? monitor.GdiDeviceName : monitor.Description;
+                var suffix = tags.Count > 0 ? " · " + string.Join(" / ", tags) : string.Empty;
+                HostDisplayCombo.Items.Add(new ComboBoxItem
+                {
+                    Content = $"#{i} · {name} · {monitor.Rect.Width}×{monitor.Rect.Height}{suffix}",
+                    Tag = i
+                });
+            }
+        }
+
+        var active = _state.SelectedDisplayIndex;
+        HostDisplayCombo.SelectedIndex = active >= 0 && active < HostDisplayCombo.Items.Count ? active : -1;
+    }
+
+    private async void RemoteControl_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingUi)
+        {
+            return;
+        }
+
+        var enabled = RemoteControlSwitch.IsOn;
+        var result = await Task.Run(() =>
+        {
+            var ok = _state.SetAllowRemoteControl(enabled, out var message);
+            return (ok, message);
+        });
+
+        UpdateUi();
+        if (!result.ok)
+        {
+            await ShowErrorAsync("无法开启远程控制", result.message);
+        }
+    }
+
+    private async void HostDisplay_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingUi || HostDisplayCombo.SelectedItem is not ComboBoxItem item || item.Tag is not int index)
+        {
+            return;
+        }
+
+        var result = await Task.Run(() =>
+        {
+            var ok = _state.SelectDisplay(index, out var message);
+            return (ok, message);
+        });
+
+        if (!result.ok)
+        {
+            await ShowErrorAsync("切换显示器失败", result.message);
+        }
+
+        UpdateUi();
     }
 
     private void RebuildDeviceList()
@@ -203,9 +299,10 @@ public sealed partial class MainWindow : Window
     {
         StartVirtualButton.IsEnabled = false;
         TitleStatus.Text = "正在准备虚拟显示器…";
+        var fps = SelectedFps();
         var result = await Task.Run(() =>
         {
-            var ok = _state.StartHosting(true, SelectedFps(), out var message);
+            var ok = _state.StartHosting(true, fps, out var message);
             return (ok, message);
         });
 
@@ -237,7 +334,7 @@ public sealed partial class MainWindow : Window
 
     private async void Stop_Click(object sender, RoutedEventArgs e)
     {
-        await Task.Run(_state.StopHosting);
+        await Task.Run(_state.StopSharing);
         UpdateUi();
     }
 
@@ -256,7 +353,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        OpenViewer(address, 45833, pin);
+        OpenViewer(address, _state.Port, pin);
     }
 
     private void OpenViewer(string host, int port, string pin)

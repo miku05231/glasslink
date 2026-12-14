@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GlassLink.Core.Media;
@@ -36,6 +38,8 @@ public sealed partial class ViewerWindow : Window
     private int _requestedHeight;
     private double _lastDecodeMs;
     private bool _loggedFirstFrame;
+    private bool _syncingDisplay;
+    private int _currentDisplayIndex = -1;
 
     public ViewerWindow(string host, int port, string pin)
     {
@@ -81,13 +85,23 @@ public sealed partial class ViewerWindow : Window
             };
             _session.DisplayReceived += display => _dispatcher.TryEnqueue(() =>
             {
+                var changed = _videoWidth != display.Width || _videoHeight != display.Height;
                 _videoWidth = display.Width;
                 _videoHeight = display.Height;
-                Program.Log("display received " + display.Width + "x" + display.Height);
-                SubText.Text = $"{display.Width}×{display.Height} · {display.Fps}fps · TLS 1.3";
+                if (changed)
+                {
+                    _autoSized = false;
+                }
+
+                Program.Log("display received " + display.Width + "x" + display.Height +
+                    " index=" + display.DisplayIndex + " name=" + display.DisplayName);
+                SubText.Text = string.IsNullOrEmpty(display.DisplayName)
+                    ? $"{display.Width}×{display.Height} · {display.Fps}fps · TLS 1.3"
+                    : $"{display.Width}×{display.Height} · {display.Fps}fps · {display.DisplayName}";
                 FitVideo();
                 AutoSizeToVideo();
             });
+            _session.DisplaysReceived += displays => _dispatcher.TryEnqueue(() => ApplyDisplays(displays));
             _session.LocalStats += stats => _dispatcher.TryEnqueue(() =>
             {
                 _lastDecodeMs = stats.DecodeMs;
@@ -102,11 +116,87 @@ public sealed partial class ViewerWindow : Window
                 _session.SendInput(new InputMessage(Kind: "move", X: 0.5, Y: 0.5));
                 Program.Log("test input sent");
             }
+
+            if (int.TryParse(Environment.GetEnvironmentVariable("GLASSLINK_TEST_SELECT_DISPLAY"), out var testDisplay))
+            {
+                await Task.Delay(1500);
+                Program.Log("test select display " + testDisplay);
+                _session.SelectDisplay(testDisplay);
+                await Task.Delay(2500);
+                if (Environment.GetEnvironmentVariable("GLASSLINK_TEST_INPUT") == "1")
+                {
+                    _session.SendInput(new InputMessage(Kind: "move", X: 0.5, Y: 0.5));
+                    Program.Log("test input sent after display switch");
+                }
+            }
         }
         catch (Exception ex)
         {
             ShowError(ex.Message);
         }
+    }
+
+    private void ApplyDisplays(DisplaysMessage message)
+    {
+        var items = message.Displays ?? Array.Empty<DisplayEntryDto>();
+        Program.Log("displays received count=" + items.Length + " " + string.Join(" | ", items.Select(d =>
+            $"#{d.Index} {d.Name} {d.Width}x{d.Height} primary={d.Primary} virtual={d.Virtual} active={d.Active}")));
+
+        _syncingDisplay = true;
+        try
+        {
+            DisplayCombo.Items.Clear();
+            foreach (var display in items)
+            {
+                var tags = new List<string>();
+                if (display.Primary)
+                {
+                    tags.Add("主屏");
+                }
+
+                if (display.Virtual)
+                {
+                    tags.Add("虚拟屏");
+                }
+
+                var suffix = tags.Count > 0 ? " · " + string.Join(" / ", tags) : string.Empty;
+                DisplayCombo.Items.Add(new ComboBoxItem
+                {
+                    Content = $"#{display.Index} · {display.Name} · {display.Width}×{display.Height}{suffix}",
+                    Tag = display.Index
+                });
+            }
+
+            var active = items.FirstOrDefault(d => d.Active);
+            if (active != null)
+            {
+                _currentDisplayIndex = active.Index;
+                DisplayCombo.SelectedIndex = Array.FindIndex(items, d => d.Index == active.Index);
+            }
+
+            DisplayCombo.Visibility = items.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        finally
+        {
+            _syncingDisplay = false;
+        }
+    }
+
+    private void DisplayCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingDisplay || _session == null)
+        {
+            return;
+        }
+
+        if (DisplayCombo.SelectedItem is not ComboBoxItem item || item.Tag is not int index || index == _currentDisplayIndex)
+        {
+            return;
+        }
+
+        _currentDisplayIndex = index;
+        Program.Log("selecting display #" + index);
+        _session.SelectDisplay(index);
     }
 
     private void RenderPending()
@@ -295,12 +385,38 @@ public sealed partial class ViewerWindow : Window
             return;
         }
 
+        if (IsFromDisplayCombo(e.OriginalSource))
+        {
+            return;
+        }
+
         _session?.SendInput(new InputMessage(Kind: "key", Vk: (int)e.Key, Button: 1));
     }
 
     private void OnKeyUp(object sender, KeyRoutedEventArgs e)
     {
+        if (IsFromDisplayCombo(e.OriginalSource))
+        {
+            return;
+        }
+
         _session?.SendInput(new InputMessage(Kind: "key", Vk: (int)e.Key, Button: 0));
+    }
+
+    private bool IsFromDisplayCombo(object? source)
+    {
+        var node = source as DependencyObject;
+        while (node != null)
+        {
+            if (ReferenceEquals(node, DisplayCombo))
+            {
+                return true;
+            }
+
+            node = VisualTreeHelper.GetParent(node);
+        }
+
+        return false;
     }
 
     private void Fullscreen_Click(object sender, RoutedEventArgs e)

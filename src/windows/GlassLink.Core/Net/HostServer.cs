@@ -22,18 +22,29 @@ public sealed class HostServer : IDisposable
     private readonly object _clientsGate = new();
     private readonly List<ClientLink> _clients = new();
     private readonly X509Certificate2 _certificate;
+    private readonly object _streamGate = new();
     private CancellationTokenSource? _cts;
     private TcpListener? _listener;
     private ScreenEncoder? _encoder;
     private MonitorInfo? _monitor;
+    private Thread? _displayWatch;
+    private string _displaySignature = string.Empty;
+    private readonly object _traceGate = new();
+    private bool _logNextPointer = true;
+    private MonitorRect _lastLoggedTarget;
+    private DateTime _lastPointerTrace = DateTime.MinValue;
     private int _fps = 60;
     private int _width;
     private int _height;
+    private int _bitrateKbps = 18000;
 
     public HostServer()
     {
         _certificate = Identity.LoadOrCreate();
-        Pin = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+        var fixedPin = Environment.GetEnvironmentVariable("GLASSLINK_PIN");
+        Pin = string.IsNullOrWhiteSpace(fixedPin)
+            ? RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6")
+            : fixedPin.Trim();
     }
 
     public string Pin { get; private set; }
@@ -46,6 +57,31 @@ public sealed class HostServer : IDisposable
     public int Height => _height;
     public int Fps => _fps;
     public long EncodedFrames => _encoder?.EncodedFrames ?? 0;
+
+    public IReadOnlyList<MonitorInfo> Displays => DisplayManager.GetMonitors();
+
+    public int SelectedDisplayIndex
+    {
+        get
+        {
+            var monitor = _monitor;
+            if (monitor == null)
+            {
+                return -1;
+            }
+
+            var monitors = DisplayManager.GetMonitors();
+            for (var i = 0; i < monitors.Count; i++)
+            {
+                if (string.Equals(monitors[i].GdiDeviceName, monitor.GdiDeviceName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+    }
 
     public int ClientCount
     {
@@ -61,6 +97,7 @@ public sealed class HostServer : IDisposable
     public event Action<string>? StatusChanged;
     public event Action<StatsMessage>? StatsReceived;
     public event Action<string>? Faulted;
+    public event Action<string>? Trace;
 
     public void Start(int port = 45833)
     {
@@ -70,17 +107,68 @@ public sealed class HostServer : IDisposable
         _listener = new TcpListener(IPAddress.Any, port);
         _listener.Start();
         _ = Task.Run(() => AcceptLoop(_cts.Token));
+        _displaySignature = DisplaySignature();
+        _displayWatch = new Thread(() => DisplayWatchLoop(_cts.Token))
+        {
+            IsBackground = true,
+            Name = "GlassLink.DisplayWatch"
+        };
+        _displayWatch.Start();
         StatusChanged?.Invoke($"监听 {port}");
     }
 
     public void StartStream(MonitorInfo monitor, int width, int height, int fps, int bitrateKbps)
     {
-        StopStream();
-        _monitor = monitor;
-        _width = width;
-        _height = height;
-        _fps = Math.Clamp(fps, 10, 240);
-        InputInjector.SetTarget(monitor.Rect);
+        lock (_streamGate)
+        {
+            _fps = Math.Clamp(fps, 10, 240);
+            _bitrateKbps = Math.Clamp(bitrateKbps, 1000, 80000);
+            _monitor = monitor;
+            StartEncoder(monitor, width, height);
+        }
+
+        BroadcastDisplayState();
+        BroadcastDisplays();
+        StatusChanged?.Invoke($"正在串流 {_width}×{_height}@{_fps} · {_encoder?.EncoderName}");
+    }
+
+    public bool SwitchDisplay(int index)
+    {
+        var monitors = DisplayManager.GetMonitors();
+        if (index < 0 || index >= monitors.Count)
+        {
+            Trace?.Invoke($"switch display #{index} rejected: only {monitors.Count} display(s)");
+            return false;
+        }
+
+        var target = monitors[index];
+        lock (_streamGate)
+        {
+            var same = _monitor != null &&
+                string.Equals(_monitor.GdiDeviceName, target.GdiDeviceName, StringComparison.OrdinalIgnoreCase);
+            Trace?.Invoke(
+                $"switch display #{index} {target.Description} {target.Rect.Width}x{target.Rect.Height} " +
+                $"same={same} clients={ClientCount} target={target.Rect.Left},{target.Rect.Top},{target.Rect.Width},{target.Rect.Height}");
+            if (same)
+            {
+                BroadcastDisplays();
+                return true;
+            }
+
+            _monitor = target;
+            StartEncoder(target, target.Rect.Width, target.Rect.Height);
+        }
+
+        BroadcastDisplayState();
+        BroadcastDisplays();
+        StatusChanged?.Invoke($"正在串流 {_width}×{_height}@{_fps} · {_monitor?.Description}");
+        return true;
+    }
+
+    private void StartEncoder(MonitorInfo monitor, int width, int height)
+    {
+        _encoder?.Dispose();
+        _encoder = null;
 
         var dxgi = DisplayManager.GetDxgiOutputIndex(monitor.GdiDeviceName);
         if (dxgi < 0)
@@ -88,6 +176,9 @@ public sealed class HostServer : IDisposable
             throw new InvalidOperationException("无法获取显示器的 DXGI 输出索引");
         }
 
+        InputInjector.SetTarget(monitor.Rect);
+
+        var fps = _fps;
         var encoder = new ScreenEncoder();
         encoder.Faulted += message => Faulted?.Invoke(message);
         encoder.FrameReady += frame =>
@@ -100,7 +191,7 @@ public sealed class HostServer : IDisposable
                 frame.PtsUs,
                 frame.Width,
                 frame.Height,
-                _fps,
+                fps,
                 0).Write(header);
 
             lock (_clientsGate)
@@ -112,25 +203,96 @@ public sealed class HostServer : IDisposable
             }
         };
 
-        encoder.Start(dxgi, width, height, _fps, bitrateKbps);
+        encoder.Start(dxgi, width, height, fps, _bitrateKbps);
         _encoder = encoder;
+        _width = encoder.Width;
+        _height = encoder.Height;
+        lock (_traceGate)
+        {
+            _logNextPointer = true;
+        }
 
+        Trace?.Invoke(
+            $"encoder start display={monitor.GdiDeviceName} dxgi={dxgi} {_width}x{_height}@{fps} " +
+            $"target={monitor.Rect.Left},{monitor.Rect.Top},{monitor.Rect.Width},{monitor.Rect.Height}");
+    }
+
+    private void BroadcastDisplayState()
+    {
         BroadcastControl(new DisplayMessage(
             Type: ControlTypes.Display,
-            Width: width,
-            Height: height,
+            Width: _width,
+            Height: _height,
             Fps: _fps,
             Rotation: 0,
-            Interactive: true));
+            Interactive: _monitor != null,
+            DisplayIndex: SelectedDisplayIndex,
+            DisplayName: _monitor?.Description));
+    }
 
-        StatusChanged?.Invoke($"正在串流 {width}×{height}@{_fps} · {encoder.EncoderName}");
+    public DisplayEntryDto[] BuildDisplayList()
+    {
+        var monitors = DisplayManager.GetMonitors();
+        var active = _monitor?.GdiDeviceName;
+        var entries = new DisplayEntryDto[monitors.Count];
+        for (var i = 0; i < monitors.Count; i++)
+        {
+            var monitor = monitors[i];
+            var name = string.IsNullOrWhiteSpace(monitor.Description) ? monitor.GdiDeviceName : monitor.Description;
+            entries[i] = new DisplayEntryDto(
+                Index: i,
+                Name: name,
+                DeviceName: monitor.GdiDeviceName,
+                Width: monitor.Rect.Width,
+                Height: monitor.Rect.Height,
+                Primary: monitor.IsPrimary,
+                Virtual: monitor.IsVirtualParsec,
+                Active: active != null && string.Equals(monitor.GdiDeviceName, active, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return entries;
+    }
+
+    public void BroadcastDisplays()
+    {
+        BroadcastControl(new DisplaysMessage(Type: ControlTypes.Displays, Displays: BuildDisplayList()));
+    }
+
+    private string DisplaySignature()
+        => string.Join(';', DisplayManager.GetMonitors().Select(m =>
+            $"{m.GdiDeviceName}:{m.Rect.Left},{m.Rect.Top},{m.Rect.Width}x{m.Rect.Height}:{m.IsPrimary}"));
+
+    private void DisplayWatchLoop(CancellationToken token)
+    {
+        while (!token.IsCancellationRequested)
+        {
+            try
+            {
+                Thread.Sleep(1500);
+                var signature = DisplaySignature();
+                if (!string.Equals(signature, _displaySignature, StringComparison.Ordinal))
+                {
+                    _displaySignature = signature;
+                    Trace?.Invoke("display list changed: " + signature);
+                    BroadcastDisplays();
+                }
+            }
+            catch (Exception ex)
+            {
+                Trace?.Invoke("display watch failed: " + ex.Message);
+            }
+        }
     }
 
     public void StopStream()
     {
-        _encoder?.Dispose();
-        _encoder = null;
-        _monitor = null;
+        lock (_streamGate)
+        {
+            _encoder?.Dispose();
+            _encoder = null;
+            _monitor = null;
+        }
+
         StatusChanged?.Invoke("已停止串流");
     }
 
@@ -211,7 +373,12 @@ public sealed class HostServer : IDisposable
                 Height: _height,
                 Fps: _fps,
                 Rotation: 0,
-                Interactive: _monitor != null), token);
+                Interactive: _monitor != null,
+                DisplayIndex: SelectedDisplayIndex,
+                DisplayName: _monitor?.Description), token);
+            await NetUtil.WriteControlAsync(ssl, new DisplaysMessage(
+                Type: ControlTypes.Displays,
+                Displays: BuildDisplayList()), token);
 
             link = new ClientLink(ssl, name);
             lock (_clientsGate)
@@ -281,22 +448,32 @@ public sealed class HostServer : IDisposable
                 case ControlTypes.KeyFrame:
                     RequestKeyFrame();
                     break;
+                case ControlTypes.SelectDisplay:
+                    var selection = JsonSerializer.Deserialize<SelectDisplayMessage>(payload, ControlJson.Options);
+                    if (selection != null)
+                    {
+                        SwitchDisplay(selection.Index);
+                    }
+                    break;
             }
         }
     }
 
-    private static void ApplyInput(InputMessage input)
+    private void ApplyInput(InputMessage input)
     {
         switch (input.Kind)
         {
             case "move":
                 InputInjector.Pointer(PointerAction.Move, input.X, input.Y, input.Button, 0);
+                TraceInput(input);
                 break;
             case "down":
                 InputInjector.Pointer(PointerAction.Down, input.X, input.Y, input.Button, 0);
+                TraceInput(input);
                 break;
             case "up":
                 InputInjector.Pointer(PointerAction.Up, input.X, input.Y, input.Button, 0);
+                TraceInput(input);
                 break;
             case "wheel":
                 InputInjector.Pointer(PointerAction.Wheel, input.X, input.Y, 0, input.Delta);
@@ -313,6 +490,30 @@ public sealed class HostServer : IDisposable
         }
     }
 
+    private void TraceInput(InputMessage input)
+    {
+        var target = InputInjector.Target;
+        var absolute = InputInjector.LastAbsolute;
+        lock (_traceGate)
+        {
+            var afterSwitch = _logNextPointer;
+            var targetChanged = target != _lastLoggedTarget;
+            var stale = (DateTime.UtcNow - _lastPointerTrace).TotalSeconds >= 5;
+            if (!afterSwitch && !targetChanged && !stale)
+            {
+                return;
+            }
+
+            _logNextPointer = false;
+            _lastLoggedTarget = target;
+            _lastPointerTrace = DateTime.UtcNow;
+        }
+
+        Trace?.Invoke(
+            $"input {input.Kind} ({input.X:F2},{input.Y:F2}) -> target={target.Left},{target.Top},{target.Width}x{target.Height} " +
+            $"abs={absolute.X},{absolute.Y}");
+    }
+
     public void Stop()
     {
         _cts?.Cancel();
@@ -327,6 +528,16 @@ public sealed class HostServer : IDisposable
         }
 
         _cts = null;
+
+        try
+        {
+            _displayWatch?.Join(2000);
+        }
+        catch
+        {
+        }
+
+        _displayWatch = null;
 
         lock (_clientsGate)
         {

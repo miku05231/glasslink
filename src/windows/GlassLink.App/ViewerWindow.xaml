@@ -30,6 +30,12 @@
                     <TextBlock x:Name="SubText" Text="TLS 1.3 · 局域网" FontSize="10" Foreground="{StaticResource TextDimBrush}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                    <ComboBox
+                        x:Name="DisplayCombo"
+                        MinWidth="220"
+                        VerticalAlignment="Center"
+                        Visibility="Collapsed"
+                        SelectionChanged="DisplayCombo_SelectionChanged" />
                     <Button x:Name="FullscreenButton" Content="全屏" Style="{StaticResource GlassButton}" Click="Fullscreen_Click" />
                     <Button Content="关闭" Style="{StaticResource GlassButton}" Click="Close_Click" />
                 </StackPanel>

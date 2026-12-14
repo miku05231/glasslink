@@ -207,6 +207,18 @@
 
                             <Border Style="{StaticResource GlassCardStyle}">
                                 <StackPanel Spacing="10">
+                                    <TextBlock Text="共享的显示器" Style="{StaticResource H2}" />
+                                    <TextBlock Text="切换后正在连接的设备会自动跟随新画面，连接不会断开；鼠标与触摸坐标同步映射到新显示器。" Style="{StaticResource Caption}" />
+                                    <ComboBox
+                                        x:Name="HostDisplayCombo"
+                                        MinWidth="420"
+                                        HorizontalAlignment="Left"
+                                        SelectionChanged="HostDisplay_SelectionChanged" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource GlassCardStyle}">
+                                <StackPanel Spacing="10">
                                     <TextBlock Text="状态" Style="{StaticResource H2}" />
                                     <TextBlock x:Name="HostStatusText" Text="就绪" Style="{StaticResource Caption}" />
                                     <TextBlock x:Name="HostErrorText" Text="" Foreground="#FF8A8A" FontSize="11" TextWrapping="Wrap" />
@@ -233,6 +245,26 @@
                                 <TextBlock Text="设置" Style="{StaticResource H1}" />
                                 <TextBlock Text="串流参数与安全。" Style="{StaticResource Caption}" />
                             </StackPanel>
+                            <Border Style="{StaticResource GlassCardStyle}">
+                                <Grid ColumnSpacing="18">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="8">
+                                        <TextBlock Text="远程控制" Style="{StaticResource H2}" />
+                                        <TextBlock Text="开启后本机启动即进入可连接状态，同一局域网的设备输入 6 位配对码就能看到并操作本机屏幕。关闭后停止监听。" Style="{StaticResource Caption}" />
+                                        <TextBlock x:Name="RemoteControlHint" Text="当前：未监听" Style="{StaticResource Caption}" />
+                                    </StackPanel>
+                                    <ToggleSwitch
+                                        x:Name="RemoteControlSwitch"
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        OnContent="已开启"
+                                        OffContent="已关闭"
+                                        Toggled="RemoteControl_Toggled" />
+                                </Grid>
+                            </Border>
                             <Border Style="{StaticResource GlassCardStyle}">
                                 <StackPanel Spacing="12">
                                     <TextBlock Text="画质" Style="{StaticResource H2}" />

@@ -21,6 +21,10 @@ public static class InputInjector
 
     private static MonitorRect _target = new(0, 0, 1920, 1080);
 
+    public static MonitorRect Target => _target;
+
+    public static (int X, int Y) LastAbsolute { get; private set; }
+
     public static void Pointer(PointerAction action, double nx, double ny, int button, int delta)
     {
         _screen = DisplayManager.GetVirtualDesktop();
@@ -28,6 +32,7 @@ public static class InputInjector
         var y = _target.Top + (int)Math.Round(Math.Clamp(ny, 0, 1) * Math.Max(1, _target.Height - 1));
         var absoluteX = (int)Math.Round((x - _screen.Left) * 65535.0 / Math.Max(1, _screen.Width - 1));
         var absoluteY = (int)Math.Round((y - _screen.Top) * 65535.0 / Math.Max(1, _screen.Height - 1));
+        LastAbsolute = (absoluteX, absoluteY);
 
         switch (action)
         {

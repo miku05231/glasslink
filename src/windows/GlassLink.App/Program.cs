@@ -8,8 +8,15 @@ namespace GlassLink;
 
 public static class Program
 {
-    private static readonly string LogPath =
-        Path.Combine(Path.GetTempPath(), "glasslink-win.log");
+    private static readonly string LogPath = ResolveLogPath();
+
+    private static string ResolveLogPath()
+    {
+        var custom = Environment.GetEnvironmentVariable("GLASSLINK_LOG");
+        return !string.IsNullOrWhiteSpace(custom)
+            ? custom
+            : Path.Combine(Path.GetTempPath(), "glasslink-win.log");
+    }
 
     public static string[] StartupArgs { get; private set; } = Array.Empty<string>();
 
