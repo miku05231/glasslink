@@ -68,11 +68,11 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            await Task.Delay(400);
-            if (AppWindow.Presenter is OverlappedPresenter presenter)
+            foreach (var delay in new[] { 400, 1500 })
             {
-                Program.Log($"startup presenter={presenter.State}");
-                if (presenter.State == OverlappedPresenterState.Minimized)
+                await Task.Delay(delay);
+                if (AppWindow.Presenter is OverlappedPresenter presenter &&
+                    presenter.State == OverlappedPresenterState.Minimized)
                 {
                     presenter.Restore();
                     Program.Log("startup restore");
