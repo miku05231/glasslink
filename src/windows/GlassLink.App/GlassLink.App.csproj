@@ -46,11 +46,20 @@
     <Copy SourceFiles="@(FfmpegFiles)" DestinationFolder="$(TargetDir)ffmpeg" SkipUnchangedFiles="true" />
   </Target>
 
+  <Target Name="CopyVdd" AfterTargets="Build">
+    <ItemGroup>
+      <VddFiles Include="$(MSBuildProjectDirectory)/Vendor/vdd/*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(VddFiles)" DestinationFolder="$(TargetDir)vdd" SkipUnchangedFiles="true" />
+  </Target>
+
   <Target Name="FinalizePublish" AfterTargets="Publish">
     <ItemGroup>
       <FfmpegPublishFiles Include="$(MSBuildProjectDirectory)/../../../runtime/ffmpeg/*.dll" />
       <XbfPublishFiles Include="$(TargetDir)*.xbf" />
+      <VddPublishFiles Include="$(MSBuildProjectDirectory)/Vendor/vdd/*" />
     </ItemGroup>
+    <Copy SourceFiles="@(VddPublishFiles)" DestinationFolder="$(PublishDir)vdd" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(FfmpegPublishFiles)" DestinationFolder="$(PublishDir)ffmpeg" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(XbfPublishFiles)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(TargetDir)Microsoft.UI.Xaml.Controls.pri" DestinationFiles="$(PublishDir)resources.pri" SkipUnchangedFiles="true" Condition="Exists('$(TargetDir)Microsoft.UI.Xaml.Controls.pri')" />

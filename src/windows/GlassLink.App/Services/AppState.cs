@@ -175,7 +175,7 @@ public sealed class AppState : IDisposable
         {
             var monitors = DisplayManager.GetMonitors();
             var monitor = monitors.FirstOrDefault(m => m.IsPrimary)
-                ?? monitors.FirstOrDefault(m => !m.IsVirtualParsec)
+                ?? monitors.FirstOrDefault(m => !m.IsVirtual)
                 ?? monitors.FirstOrDefault();
             if (monitor == null)
             {
@@ -253,6 +253,20 @@ public sealed class AppState : IDisposable
         _ => 18000
     };
 
+    private static bool ApplyVirtualMode(string device, int fps)
+    {
+        // Parsec VDD exposes 2560x1080; Virtual Display Driver defaults to 16:9 modes.
+        foreach (var (width, height) in new[] { (2560, 1080), (2560, 1440), (1920, 1080) })
+        {
+            if (DisplayManager.SetMode(device, width, height, fps))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public bool StartHosting(bool virtualDisplay, int fps, out string message)
     {
         message = string.Empty;
@@ -261,8 +275,8 @@ public sealed class AppState : IDisposable
             MonitorInfo? monitor;
             if (virtualDisplay)
             {
-                Program.Log("hosting: stop old virtual stream=" + (Host.Monitor?.IsVirtualParsec == true));
-                if (_virtualDisplay != null || Host.Monitor?.IsVirtualParsec == true)
+                Program.Log("hosting: stop old virtual stream=" + (Host.Monitor?.IsVirtual == true));
+                if (_virtualDisplay != null || Host.Monitor?.IsVirtual == true)
                 {
                     Host.StopStream();
                 }
@@ -288,21 +302,22 @@ public sealed class AppState : IDisposable
                 }
 
                 fps = NormalizeFps(fps);
-                var modeSet = DisplayManager.SetMode(monitor.GdiDeviceName, 2560, 1080, fps);
-                Program.Log($"hosting: set mode 2560x1080@{fps} = {modeSet}");
+                var modeSet = ApplyVirtualMode(monitor.GdiDeviceName, fps);
+                Program.Log($"hosting: set mode @{fps} = {modeSet}");
                 if (!modeSet)
                 {
                     fps = 60;
-                    DisplayManager.SetMode(monitor.GdiDeviceName, 2560, 1080, 60);
+                    modeSet = ApplyVirtualMode(monitor.GdiDeviceName, 60);
+                    Program.Log($"hosting: fallback mode @60 = {modeSet}");
                 }
 
                 Thread.Sleep(900);
-                monitor = DisplayManager.FindParsecMonitor() ?? monitor;
+                monitor = DisplayManager.FindVirtualMonitor() ?? monitor;
                 Program.Log("hosting: stream monitor=" + monitor);
             }
             else
             {
-                monitor = DisplayManager.GetMonitors().FirstOrDefault(m => !m.IsVirtualParsec);
+                monitor = DisplayManager.GetMonitors().FirstOrDefault(m => !m.IsVirtual);
                 if (monitor == null)
                 {
                     message = "没有可用显示器";
@@ -430,6 +445,11 @@ public sealed class AppState : IDisposable
 
     public string DriverStatus()
     {
+        if (VirtualDisplayDriver.IsInstalled())
+        {
+            return "Virtual Display Driver 就绪";
+        }
+
         try
         {
             using var device = ParsecVdd.Open();
@@ -442,7 +462,7 @@ public sealed class AppState : IDisposable
         {
         }
 
-        return "未检测到 Parsec 虚拟显示驱动";
+        return "未检测到虚拟显示驱动";
     }
 
     public void Dispose()

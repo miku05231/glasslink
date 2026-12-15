@@ -279,7 +279,7 @@ public sealed class HostServer : IDisposable
                 Width: monitor.Rect.Width,
                 Height: monitor.Rect.Height,
                 Primary: monitor.IsPrimary,
-                Virtual: monitor.IsVirtualParsec,
+                Virtual: monitor.IsVirtual,
                 Active: active != null && string.Equals(monitor.GdiDeviceName, active, StringComparison.OrdinalIgnoreCase));
         }
 

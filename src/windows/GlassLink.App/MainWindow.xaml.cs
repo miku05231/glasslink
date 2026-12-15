@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using GlassLink.Core.Display;
 using GlassLink.Core.Net;
 using GlassLink.Services;
 using Microsoft.UI;
@@ -208,7 +209,7 @@ public sealed partial class MainWindow : Window
         HostResText.Text = hosting ? $"{_state.Host.Width}×{_state.Host.Height}" : "—";
         HostStatusText.Text = _state.Status;
         HostErrorText.Text = _state.LastError ?? string.Empty;
-        StartVirtualButton.IsEnabled = _state.Host.Monitor?.IsVirtualParsec != true;
+        StartVirtualButton.IsEnabled = _state.Host.Monitor?.IsVirtual != true;
 
         _syncingUi = true;
         try
@@ -243,7 +244,7 @@ public sealed partial class MainWindow : Window
     {
         var displays = _state.Displays;
         var signature = string.Join('|', displays.Select(d =>
-            $"{d.GdiDeviceName}:{d.Rect.Width}x{d.Rect.Height}:{d.IsPrimary}:{d.IsVirtualParsec}"));
+            $"{d.GdiDeviceName}:{d.Rect.Width}x{d.Rect.Height}:{d.IsPrimary}:{d.IsVirtual}"));
         if (!string.Equals(signature, _displaySignature, StringComparison.Ordinal))
         {
             _displaySignature = signature;
@@ -257,7 +258,7 @@ public sealed partial class MainWindow : Window
                     tags.Add("主屏");
                 }
 
-                if (monitor.IsVirtualParsec)
+                if (monitor.IsVirtual)
                 {
                     tags.Add("虚拟屏");
                 }
@@ -464,6 +465,43 @@ public sealed partial class MainWindow : Window
     private async void StartVirtual_Click(object sender, RoutedEventArgs e)
     {
         StartVirtualButton.IsEnabled = false;
+
+        if (!VirtualDisplaySession.AnyDriverInstalled && VddInstaller.HasBundledDriver)
+        {
+            var ask = new ContentDialog
+            {
+                Title = "需要安装虚拟显示驱动",
+                Content = new TextBlock
+                {
+                    TextWrapping = TextWrapping.Wrap,
+                    Text = "本机还没有虚拟显示驱动。GlassLink 可以安装随应用附带的 Virtual Display Driver（MIT 开源、已签名），安装需要管理员权限。"
+                },
+                PrimaryButtonText = "安装驱动",
+                CloseButtonText = "取消",
+                DefaultButton = ContentDialogButton.Primary,
+                RequestedTheme = Root.RequestedTheme,
+                XamlRoot = Content.XamlRoot
+            };
+            if (await ask.ShowAsync() != ContentDialogResult.Primary)
+            {
+                UpdateUi();
+                return;
+            }
+
+            TitleStatus.Text = "正在安装虚拟显示驱动…";
+            var install = await Task.Run(() =>
+            {
+                var ok = VddInstaller.Install(out var err);
+                return (ok, err);
+            });
+            if (!install.ok)
+            {
+                await ShowErrorAsync("驱动安装失败", install.err);
+                UpdateUi();
+                return;
+            }
+        }
+
         TitleStatus.Text = "正在准备虚拟显示器…";
         var fps = SelectedFps();
         var result = await Task.Run(() =>
@@ -547,6 +585,7 @@ public sealed partial class MainWindow : Window
             Title = title,
             Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
             CloseButtonText = "知道了",
+            RequestedTheme = Root.RequestedTheme,
             XamlRoot = Content.XamlRoot
         };
         await dialog.ShowAsync();

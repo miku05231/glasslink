@@ -26,6 +26,13 @@ public sealed class MonitorInfo
         Description.Contains("ParsecVDA", StringComparison.OrdinalIgnoreCase) ||
         DeviceId.Contains("ParsecVDA", StringComparison.OrdinalIgnoreCase);
 
+    public bool IsVirtualDisplayDriver =>
+        Description.Contains("Virtual Display", StringComparison.OrdinalIgnoreCase) ||
+        DeviceId.Contains("MttVDD", StringComparison.OrdinalIgnoreCase) ||
+        DeviceId.Contains("VDD", StringComparison.OrdinalIgnoreCase);
+
+    public bool IsVirtual => IsVirtualParsec || IsVirtualDisplayDriver;
+
     public override string ToString() => $"{GdiDeviceName} {Rect.Width}x{Rect.Height} @({Rect.Left},{Rect.Top}) {Description}";
 }
 
@@ -69,6 +76,26 @@ public static class DisplayManager
 
     public static MonitorInfo? FindParsecMonitor()
         => GetMonitors().FirstOrDefault(m => m.IsVirtualParsec);
+
+    public static MonitorInfo? FindVirtualMonitor()
+        => GetMonitors().FirstOrDefault(m => m.IsVirtual);
+
+    public static MonitorInfo? WaitForVirtualMonitor(TimeSpan timeout)
+    {
+        var until = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < until)
+        {
+            var monitor = FindVirtualMonitor();
+            if (monitor != null)
+            {
+                return monitor;
+            }
+
+            System.Threading.Thread.Sleep(200);
+        }
+
+        return null;
+    }
 
     public static MonitorInfo? WaitForParsecMonitor(TimeSpan timeout)
     {
