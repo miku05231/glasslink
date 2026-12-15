@@ -24,8 +24,23 @@ public partial class App : Application
             var startup = Program.StartupArgs;
             if (startup.Length >= 2 && startup[0] == "--connect")
             {
-                var port = startup.Length >= 4 ? int.Parse(startup[3]) : 45833;
-                _window = new ViewerWindow(startup[1], port, startup.Length >= 3 ? startup[2] : string.Empty);
+                var host = startup[1];
+                var port = 45833;
+                var name = host;
+                for (var i = 2; i < startup.Length; i++)
+                {
+                    if (int.TryParse(startup[i], out var parsedPort) && parsedPort > 1024 && parsedPort < 65536)
+                    {
+                        port = parsedPort;
+                    }
+                    else if (!string.IsNullOrWhiteSpace(startup[i]) && name == host)
+                    {
+                        name = startup[i];
+                    }
+                }
+
+                Program.Log($"connect arg host={host} port={port} name={name}");
+                _window = new ViewerWindow(host, port, name);
             }
             else
             {

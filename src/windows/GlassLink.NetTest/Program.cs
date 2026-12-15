@@ -17,10 +17,10 @@ host.StatusChanged += message => Console.WriteLine("host: " + message);
 host.Faulted += message => Console.WriteLine("host fault: " + message);
 host.Start(45833);
 host.StartStream(monitor, 1280, 720, 60, 8000);
-Console.WriteLine("pin=" + host.Pin);
+Console.WriteLine("deviceId=" + host.DeviceId + " type=" + host.DeviceType);
 
 using var cts = new CancellationTokenSource();
-var client = await ClientSession.ConnectAsync("127.0.0.1", 45833, host.Pin, "NetTest", cts.Token);
+var client = await ClientSession.ConnectAsync("127.0.0.1", 45833, "NetTest", cts.Token);
 Console.WriteLine("client connected: " + client.Name);
 
 var frames = 0;

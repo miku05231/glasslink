@@ -25,12 +25,14 @@ public sealed class ClientSession : IDisposable
     private double _decodeMs;
     private long _lastStatsTicks = Stopwatch.GetTimestamp();
 
-    private ClientSession(TcpClient tcp, SslStream ssl, string name)
+    private ClientSession(TcpClient tcp, SslStream ssl, WelcomeMessage welcome)
     {
         _tcp = tcp;
         _ssl = ssl;
         _decoder = new H264Decoder();
-        Name = name;
+        Name = welcome.Name ?? "Windows";
+        DeviceId = welcome.DeviceId ?? string.Empty;
+        DeviceType = DeviceTypes.Normalize(welcome.DeviceType);
         _readThread = new Thread(ReadLoop)
         {
             IsBackground = true,
@@ -40,6 +42,8 @@ public sealed class ClientSession : IDisposable
     }
 
     public string Name { get; }
+    public string DeviceId { get; }
+    public string DeviceType { get; }
     public bool IsConnected => _running && _tcp.Connected;
 
     public event Action<DecodedFrame>? FrameReady;
@@ -50,7 +54,11 @@ public sealed class ClientSession : IDisposable
     public event Action<StatsMessage>? LocalStats;
     public event Action<string>? Closed;
 
-    public static async Task<ClientSession> ConnectAsync(string host, int port, string pin, string name, CancellationToken token)
+    public static Task<ClientSession> ConnectAsync(string host, int port, string name, CancellationToken token)
+        => ConnectAsync(host, port, name, Identity.DeviceId, Identity.DeviceType, token);
+
+    public static async Task<ClientSession> ConnectAsync(
+        string host, int port, string name, string deviceId, string deviceType, CancellationToken token)
     {
         var tcp = new TcpClient { NoDelay = true };
         await tcp.ConnectAsync(host, port, token);
@@ -62,7 +70,10 @@ public sealed class ClientSession : IDisposable
             CertificateRevocationCheckMode = X509RevocationMode.NoCheck
         }, token);
 
-        await NetUtil.WriteControlAsync(ssl, new HelloMessage(Name: name, Pin: pin), token);
+        await NetUtil.WriteControlAsync(ssl, new HelloMessage(
+            Name: name,
+            DeviceId: deviceId,
+            DeviceType: DeviceTypes.Normalize(deviceType)), token);
 
         var (header, payload) = await NetUtil.ReadPacketAsync(ssl, token);
         if (header.Type != PacketType.Control)
@@ -78,7 +89,7 @@ public sealed class ClientSession : IDisposable
             throw new InvalidOperationException(welcome?.Error ?? "连接被拒绝");
         }
 
-        return new ClientSession(tcp, ssl, welcome.Name ?? "Windows");
+        return new ClientSession(tcp, ssl, welcome);
     }
 
     private void ReadLoop()

@@ -146,7 +146,6 @@ private fun ViewerScreen(host: String, port: Int, pin: String, name: String, onE
         val stream = StreamClient(
             host = host,
             port = port,
-            pin = pin,
             deviceName = android.os.Build.MODEL ?: "Android",
             listener = object : StreamClient.Listener {
                 override fun onDisplay(width: Int, height: Int, fpsValue: Int, rotation: Int) {

@@ -8,11 +8,91 @@ namespace GlassLink.Core.Net;
 
 public static class Identity
 {
-    private static readonly string Folder =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GlassLink");
+    public static readonly string Folder = ResolveFolder();
+
+    private static string ResolveFolder()
+    {
+        var custom = Environment.GetEnvironmentVariable("GLASSLINK_HOME");
+        return !string.IsNullOrWhiteSpace(custom)
+            ? custom
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GlassLink");
+    }
 
     private static readonly string CertPath = Path.Combine(Folder, "identity.pfx");
     private static readonly string PasswordPath = Path.Combine(Folder, "identity.key");
+    private static readonly string DeviceIdPath = Path.Combine(Folder, "device-id");
+    private const string DeviceIdAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static readonly object DeviceIdGate = new();
+    private static string? _deviceId;
+
+    public static string DeviceId
+    {
+        get
+        {
+            lock (DeviceIdGate)
+            {
+                if (_deviceId != null)
+                {
+                    return _deviceId;
+                }
+
+                var overrideId = Environment.GetEnvironmentVariable("GLASSLINK_DEVICE_ID");
+                if (!string.IsNullOrWhiteSpace(overrideId))
+                {
+                    _deviceId = overrideId.Trim();
+                    return _deviceId;
+                }
+
+                try
+                {
+                    if (File.Exists(DeviceIdPath))
+                    {
+                        var saved = File.ReadAllText(DeviceIdPath).Trim();
+                        if (saved.Length >= 6)
+                        {
+                            _deviceId = saved;
+                            return _deviceId;
+                        }
+                    }
+                }
+                catch
+                {
+                }
+
+                _deviceId = GenerateDeviceId();
+                try
+                {
+                    Directory.CreateDirectory(Folder);
+                    File.WriteAllText(DeviceIdPath, _deviceId);
+                }
+                catch
+                {
+                }
+
+                return _deviceId;
+            }
+        }
+    }
+
+    public static string DeviceType
+    {
+        get
+        {
+            var raw = Environment.GetEnvironmentVariable("GLASSLINK_DEVICE_TYPE");
+            return DeviceTypes.Normalize(raw);
+        }
+    }
+
+    private static string GenerateDeviceId()
+    {
+        Span<char> chars = stackalloc char[8];
+        for (var i = 0; i < chars.Length; i++)
+        {
+            chars[i] = DeviceIdAlphabet[RandomNumberGenerator.GetInt32(DeviceIdAlphabet.Length)];
+        }
+
+        return $"GL-{new string(chars[..4])}-{new string(chars[4..])}";
+    }
 
     public static X509Certificate2 LoadOrCreate()
     {

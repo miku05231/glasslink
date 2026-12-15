@@ -22,7 +22,7 @@ public sealed partial class ViewerWindow : Window
 {
     private readonly string _host;
     private readonly int _port;
-    private readonly string _pin;
+    private readonly string _name;
     private readonly DispatcherQueue _dispatcher;
     private readonly VideoSurface _presenter;
     private ClientSession? _session;
@@ -44,13 +44,13 @@ public sealed partial class ViewerWindow : Window
     private bool _audioMuted;
     private bool _loggedFirstAudio;
 
-    public ViewerWindow(string host, int port, string pin)
+    public ViewerWindow(string host, int port, string name)
     {
         InitializeComponent();
         Title = "GlassLink 接收端";
         _host = host;
         _port = port;
-        _pin = pin;
+        _name = name;
         _dispatcher = DispatcherQueue.GetForCurrentThread();
 
         Root.RequestedTheme = string.Equals(
@@ -59,7 +59,7 @@ public sealed partial class ViewerWindow : Window
             : ElementTheme.Dark;
         SystemBackdrop = new DesktopAcrylicBackdrop();
         AppWindow.Resize(new SizeInt32(1100, 640));
-        HostText.Text = $"正在连接 {host}…";
+        HostText.Text = string.IsNullOrWhiteSpace(name) || name == host ? $"正在连接 {host}…" : $"正在连接 {name} ({host})…";
 
         _presenter = new VideoSurface(VideoPanel);
 
@@ -79,9 +79,10 @@ public sealed partial class ViewerWindow : Window
         Root.Focus(FocusState.Programmatic);
         try
         {
-            _session = await ClientSession.ConnectAsync(_host, _port, _pin, "Windows 客户端", CancellationToken.None);
-            HostText.Text = _session.Name;
-            Program.Log($"connected to {_host}:{_port}");
+            _session = await ClientSession.ConnectAsync(_host, _port, "Windows 客户端", CancellationToken.None);
+            var deviceId = string.IsNullOrEmpty(_session.DeviceId) ? "无设备 ID" : _session.DeviceId;
+            HostText.Text = $"{_session.Name} · {deviceId}";
+            Program.Log($"connected to {_host}:{_port} name={_session.Name} deviceId={deviceId} deviceType={_session.DeviceType}");
             _session.FrameReady += frame =>
             {
                 _pendingFrame = frame;

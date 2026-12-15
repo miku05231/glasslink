@@ -14,7 +14,6 @@ namespace GlassLink.Services;
 public sealed class AppState : IDisposable
 {
     private readonly object _gate = new();
-    private static readonly HashSet<string> LocalAddresses = BuildLocalAddresses();
     private readonly AppSettings _settings;
     private VirtualDisplaySession? _virtualDisplay;
     private bool _disposed;
@@ -23,6 +22,7 @@ public sealed class AppState : IDisposable
     {
         _settings = SettingsStore.Load();
         Host.Trace += message => Program.Log("host: " + message);
+        Host.ClientConnected += message => Program.Log("host client connected: " + message);
         Host.StatusChanged += message =>
         {
             lock (_gate)
@@ -44,7 +44,7 @@ public sealed class AppState : IDisposable
         Host.AudioLog += message => Program.Log("host " + message);
         Discovery.HostFound += host =>
         {
-            if (LocalAddresses.Contains(host.Address) || string.Equals(host.Name, Environment.MachineName, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(host.DeviceId, Host.DeviceId, StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }
@@ -89,7 +89,16 @@ public sealed class AppState : IDisposable
     public int SelectedDisplayIndex => Host.SelectedDisplayIndex;
     public bool HasVirtualDisplay => _virtualDisplay != null;
     public bool AudioEnabled => Host.AudioEnabled;
-    public string Pin => Host.Pin;
+    public string DeviceId => Host.DeviceId;
+    public string DeviceType => Host.DeviceType;
+    public string DeviceName
+    {
+        get
+        {
+            var custom = Environment.GetEnvironmentVariable("GLASSLINK_DEVICE_NAME");
+            return string.IsNullOrWhiteSpace(custom) ? Environment.MachineName : custom.Trim();
+        }
+    }
     public int Clients => Host.ClientCount;
     public int Port { get; } = ResolvePort();
 
@@ -101,27 +110,6 @@ public sealed class AppState : IDisposable
 
     public event Action? Changed;
 
-    private static HashSet<string> BuildLocalAddresses()
-    {
-        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        try
-        {
-            foreach (var address in Dns.GetHostAddresses(Dns.GetHostName()))
-            {
-                if (address.AddressFamily == AddressFamily.InterNetwork)
-                {
-                    set.Add(address.ToString());
-                }
-            }
-        }
-        catch
-        {
-        }
-
-        set.Add("127.0.0.1");
-        return set;
-    }
-
     public void Initialize()
     {
         Discovery.StartClient();
@@ -131,7 +119,9 @@ public sealed class AppState : IDisposable
         }
 
         var ok = StartListening(out var message);
-        Program.Log(ok ? "auto listen started pin=" + Host.Pin : "auto listen failed: " + message);
+        Program.Log(ok
+            ? $"auto listen started deviceId={Host.DeviceId} deviceType={Host.DeviceType}"
+            : "auto listen failed: " + message);
         if (!ok)
         {
             lock (_gate)
@@ -196,13 +186,13 @@ public sealed class AppState : IDisposable
                 Host.Start(Port);
             }
 
-            Host.Name = Environment.MachineName;
+            Host.Name = DeviceName;
             var fps = _settings.Fps >= 120 ? 144 : 60;
             var bitrate = fps >= 120 ? 35000 : 18000;
             Host.StartStream(monitor, monitor.Rect.Width, monitor.Rect.Height, fps, bitrate);
 
             Discovery.Stop();
-            Discovery.StartHost(Environment.MachineName, Port);
+            Discovery.StartHost(DeviceName, Port, Host.DeviceId, Host.DeviceType);
 
             lock (_gate)
             {
@@ -307,14 +297,14 @@ public sealed class AppState : IDisposable
                 Host.Start(Port);
             }
 
-            Host.Name = Environment.MachineName;
+            Host.Name = DeviceName;
             var bitrate = fps >= 120 ? 35000 : 18000;
             Program.Log($"hosting: start stream {monitor.GdiDeviceName} {monitor.Rect.Width}x{monitor.Rect.Height}@{fps}");
             Host.StartStream(monitor, monitor.Rect.Width, monitor.Rect.Height, fps, bitrate);
             Program.Log("hosting: stream started");
 
             Discovery.Stop();
-            Discovery.StartHost(Environment.MachineName, Port);
+            Discovery.StartHost(DeviceName, Port, Host.DeviceId, Host.DeviceType);
 
             _settings.Fps = fps;
             SettingsStore.Save(_settings);

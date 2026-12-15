@@ -62,6 +62,8 @@
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
+            <FontFamily x:Key="IconFont">Segoe Fluent Icons</FontFamily>
+
             <SolidColorBrush x:Key="AccentGradientBrush" Color="{ThemeResource SystemAccentColor}" />
 
             <SolidColorBrush x:Key="HudBrush" Color="#E60B1522" />

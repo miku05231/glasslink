@@ -31,6 +31,9 @@ public sealed partial class MainWindow : Window
     private Brush _navActive = null!;
     private Brush _accentGradient = null!;
     private Brush _primaryText = null!;
+    private Brush _mint = null!;
+    private const string PcGlyph = "";
+    private const string PhoneGlyph = "";
     private bool _light;
     internal Action<string>? SetTrayTip { get; set; }
     internal bool AllowClose { get; set; }
@@ -114,6 +117,7 @@ public sealed partial class MainWindow : Window
         _subtleBorder = new SolidColorBrush(_light ? Color.FromArgb(255, 0xE5, 0xE5, 0xE5) : Color.FromArgb(26, 0xFF, 0xFF, 0xFF));
         _navActive = new SolidColorBrush(_light ? Color.FromArgb(255, 0xED, 0xED, 0xED) : Color.FromArgb(30, 0xFF, 0xFF, 0xFF));
         _primaryText = new SolidColorBrush(_light ? Color.FromArgb(255, 0xFF, 0xFF, 0xFF) : Color.FromArgb(255, 0x00, 0x00, 0x00));
+        _mint = new SolidColorBrush(_light ? Color.FromArgb(255, 0x0F, 0x7B, 0x5A) : Color.FromArgb(255, 0x6B, 0xE3, 0xB8));
         _accentGradient = _accent;
 
         ThemeLightButton.Background = _light ? _accent : _subtleFill;
@@ -172,30 +176,29 @@ public sealed partial class MainWindow : Window
     private void UpdateUi()
     {
         TitleStatus.Text = _state.Status;
-        var pinReady = _state.IsHosting || _state.IsListening;
+        var live = _state.IsHosting || _state.IsListening;
         StatusBarState.Text = _state.Status;
         StatusBarDriver.Text = _state.DriverStatus();
-        StatusBarPin.Text = pinReady ? $"识别码 {_state.Pin}" : "识别码 —";
+        StatusBarDevice.Text = $"设备 {_state.DeviceId}";
         StatusBarClients.Text = $"{_state.Clients} 个连接";
         var tip = _state.IsHosting || _state.IsListening
             ? $"GlassLink · {_state.Status} · {_state.Clients} 个连接"
             : $"GlassLink · {_state.Status}";
         SetTrayTip?.Invoke(tip);
-        var live = _state.IsHosting || _state.IsListening;
         StatusBarDot.Foreground = live
             ? new SolidColorBrush(_light ? Color.FromArgb(255, 0x0F, 0x7B, 0x5A) : Color.FromArgb(255, 0x6B, 0xE3, 0xB8))
             : new SolidColorBrush(_light ? Color.FromArgb(255, 0x8A, 0x8A, 0x8A) : Color.FromArgb(135, 0xFF, 0xFF, 0xFF));
-        SidebarPin.Text = pinReady ? _state.Pin : "—";
+        SidebarDeviceName.Text = _state.DeviceName;
+        SidebarDeviceId.Text = _state.DeviceId;
+        DeviceNameText.Text = _state.DeviceName;
+        DeviceIdText.Text = _state.DeviceId;
+        LocalDeviceIcon.Glyph = _state.DeviceType == DeviceTypes.Phone ? PhoneGlyph : PcGlyph;
         var driver = _state.DriverStatus();
         DriverText.Text = driver;
         HostDriverText.Text = driver;
 
         var hosting = _state.IsHosting;
-        PinPanel.Visibility = Visibility.Visible;
-        PinText.Text = pinReady ? _state.Pin : "未开启";
-        PinText.FontSize = pinReady ? 40 : 22;
-        PinText.Foreground = pinReady ? _accent : _textDim;
-        HostPinText.Text = hosting ? _state.Pin : "—";
+        HostDeviceIdText.Text = _state.DeviceId;
         HostingStateText.Text = hosting ? "正在共享" : "未共享";
         StreamInfoText.Text = hosting
             ? $"{_state.Host.Width}×{_state.Host.Height}@{_state.Host.Fps}"
@@ -212,7 +215,7 @@ public sealed partial class MainWindow : Window
         {
             RemoteControlSwitch.IsOn = _state.AllowRemoteControl;
             RemoteControlHint.Text = _state.AllowRemoteControl
-                ? (_state.IsListening ? $"正在监听 · 配对码 {_state.Pin}" : "已开启，尚未开始监听")
+                ? (_state.IsListening ? $"正在监听 · 设备 ID {_state.DeviceId}" : "已开启，尚未开始监听")
                 : "当前：未监听";
             HostDisplayCombo.IsEnabled = hosting;
             SyncHostDisplayCombo();
@@ -333,19 +336,24 @@ public sealed partial class MainWindow : Window
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
+            var isPhone = string.Equals(host.DeviceType, DeviceTypes.Phone, StringComparison.OrdinalIgnoreCase);
             var badge = new Border
             {
-                Width = 26,
-                Height = 26,
+                Width = 30,
+                Height = 30,
                 CornerRadius = new CornerRadius(8),
-                Background = _accent,
+                Background = isPhone
+                    ? new SolidColorBrush(Color.FromArgb(40, 0x6B, 0xE3, 0xB8))
+                    : _subtleFill,
+                BorderBrush = _subtleBorder,
+                BorderThickness = new Thickness(1),
                 VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock
+                Child = new FontIcon
                 {
-                    Text = string.IsNullOrEmpty(host.Name) ? "PC" : host.Name[..1].ToUpperInvariant(),
-                    Foreground = _primaryText,
-                    FontSize = 12,
-                    FontWeight = FontWeights.SemiBold,
+                    Glyph = isPhone ? PhoneGlyph : PcGlyph,
+                    FontFamily = (FontFamily)Application.Current.Resources["IconFont"],
+                    FontSize = 15,
+                    Foreground = isPhone ? _mint : _accent,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center
                 }
@@ -360,14 +368,28 @@ public sealed partial class MainWindow : Window
                 FontSize = 13,
                 TextTrimming = TextTrimming.CharacterEllipsis
             });
+            var subtitle = string.IsNullOrEmpty(host.DeviceId)
+                ? host.Address
+                : $"{host.Address} · {host.DeviceId}";
             text.Children.Add(new TextBlock
             {
-                Text = host.Address,
+                Text = subtitle,
                 Foreground = _textDim,
-                FontSize = 10
+                FontSize = 10,
+                TextTrimming = TextTrimming.CharacterEllipsis
             });
             Grid.SetColumn(text, 1);
             content.Children.Add(text);
+            var typeLabel = new TextBlock
+            {
+                Text = isPhone ? "手机" : "电脑",
+                Foreground = _textDim,
+                FontSize = 10,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(typeLabel, 2);
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            content.Children.Add(typeLabel);
 
             var row = new Button
             {
@@ -379,45 +401,8 @@ public sealed partial class MainWindow : Window
                 CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(10, 7, 10, 7)
             };
-            row.Click += async (_, _) => await ShowPinDialogAsync(host);
+            row.Click += (_, _) => OpenViewer(host.Address, host.Port, host.Name);
             DeviceList.Children.Add(row);
-        }
-    }
-
-    private async Task ShowPinDialogAsync(DiscoveredHost host)
-    {
-        var pinBox = new TextBox
-        {
-            PlaceholderText = "6 位配对码",
-            MaxLength = 6
-        };
-
-        var dialog = new ContentDialog
-        {
-            Title = $"连接 {host.Name}",
-            Content = new StackPanel
-            {
-                Spacing = 8,
-                Children =
-                {
-                    new TextBlock
-                    {
-                        Text = "在电脑主机上查看 6 位配对码并输入。",
-                        Foreground = _textDim,
-                        TextWrapping = TextWrapping.Wrap
-                    },
-                    pinBox
-                }
-            },
-            PrimaryButtonText = "连接",
-            CloseButtonText = "取消",
-            DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = Content.XamlRoot
-        };
-
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary && pinBox.Text.Trim().Length >= 4)
-        {
-            OpenViewer(host.Address, host.Port, pinBox.Text.Trim());
         }
     }
 
@@ -495,19 +480,28 @@ public sealed partial class MainWindow : Window
     private void ManualConnect_Click(object sender, RoutedEventArgs e)
     {
         var address = ManualIp.Text.Trim();
-        var pin = ManualPin.Password.Trim();
-        if (string.IsNullOrWhiteSpace(address) || pin.Length < 4)
+        if (string.IsNullOrWhiteSpace(address))
         {
-            _ = ShowErrorAsync("信息不完整", "请输入电脑 IP 和 6 位配对码。");
+            _ = ShowErrorAsync("信息不完整", "请输入对方设备的 IP 地址。");
             return;
         }
 
-        OpenViewer(address, _state.Port, pin);
+        var port = _state.Port;
+        var portText = ManualPort.Text.Trim();
+        if (portText.Length > 0 && (!int.TryParse(portText, out port) || port <= 1024 || port > 65535))
+        {
+            _ = ShowErrorAsync("端口无效", "端口应为 1025–65535 之间的数字，留空则使用默认 45833。");
+            return;
+        }
+
+        var knownName = _state.DiscoveredHosts.FirstOrDefault(h => h.Address == address && h.Port == port)?.Name ?? address;
+        OpenViewer(address, port, knownName);
     }
 
-    private void OpenViewer(string host, int port, string pin)
+    private void OpenViewer(string host, int port, string name)
     {
-        var viewer = new ViewerWindow(host, port, pin);
+        Program.Log($"open viewer host={host} port={port} name={name}");
+        var viewer = new ViewerWindow(host, port, name);
         _viewers.Add(viewer);
         viewer.Closed += (_, _) => _viewers.Remove(viewer);
         viewer.Activate();

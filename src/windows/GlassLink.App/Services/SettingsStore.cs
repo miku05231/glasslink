@@ -17,8 +17,7 @@ internal sealed class AppSettings
 
 internal static class SettingsStore
 {
-    private static readonly string Folder =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GlassLink");
+    private static readonly string Folder = Identity.Folder;
 
     private static readonly string FilePath = Path.Combine(Folder, "settings.json");
 

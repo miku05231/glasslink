@@ -44,13 +44,12 @@ public sealed class HostServer : IDisposable
     public HostServer()
     {
         _certificate = Identity.LoadOrCreate();
-        var fixedPin = Environment.GetEnvironmentVariable("GLASSLINK_PIN");
-        Pin = string.IsNullOrWhiteSpace(fixedPin)
-            ? RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6")
-            : fixedPin.Trim();
+        DeviceId = Identity.DeviceId;
+        DeviceType = Identity.DeviceType;
     }
 
-    public string Pin { get; private set; }
+    public string DeviceId { get; }
+    public string DeviceType { get; }
     public int Port { get; private set; } = 45833;
     public string Name { get; set; } = Environment.MachineName;
     public bool IsRunning => _listener != null;
@@ -98,6 +97,7 @@ public sealed class HostServer : IDisposable
         }
     }
 
+    public event Action<string>? ClientConnected;
     public event Action<string>? StatusChanged;
     public event Action<StatsMessage>? StatsReceived;
     public event Action<string>? Faulted;
@@ -463,15 +463,15 @@ public sealed class HostServer : IDisposable
             }
 
             var hello = JsonSerializer.Deserialize<HelloMessage>(payload, ControlJson.Options);
-            var name = hello?.Name ?? "Android";
-            if (!string.Equals((hello?.Pin ?? string.Empty).Trim(), Pin, StringComparison.Ordinal))
-            {
-                await NetUtil.WriteControlAsync(ssl, new WelcomeMessage(Error: "配对码错误", Name: Name), token);
-                await Task.Delay(200, token);
-                return;
-            }
+            var name = string.IsNullOrWhiteSpace(hello?.Name) ? "Android" : hello!.Name;
+            var clientDeviceId = hello?.DeviceId ?? string.Empty;
+            var clientDeviceType = DeviceTypes.Normalize(hello?.DeviceType);
+            Trace?.Invoke($"client hello name={name} deviceId={clientDeviceId} deviceType={clientDeviceType} remote={tcp.Client.RemoteEndPoint}");
 
-            await NetUtil.WriteControlAsync(ssl, new WelcomeMessage(Name: Name), token);
+            await NetUtil.WriteControlAsync(ssl, new WelcomeMessage(
+                Name: Name,
+                DeviceId: DeviceId,
+                DeviceType: DeviceType), token);
             await NetUtil.WriteControlAsync(ssl, new DisplayMessage(
                 Width: _width,
                 Height: _height,
@@ -484,13 +484,14 @@ public sealed class HostServer : IDisposable
                 Type: ControlTypes.Displays,
                 Displays: BuildDisplayList()), token);
 
-            link = new ClientLink(ssl, name);
+            link = new ClientLink(ssl, name, clientDeviceId, clientDeviceType);
             lock (_clientsGate)
             {
                 _clients.Add(link);
             }
 
             StatusChanged?.Invoke($"{name} 已连接");
+            ClientConnected?.Invoke($"{name} ({clientDeviceType}, {clientDeviceId})");
             RequestKeyFrame();
 
             link.StartSendLoop(token);
@@ -514,6 +515,7 @@ public sealed class HostServer : IDisposable
 
                 link.Dispose();
                 StatusChanged?.Invoke($"{link.Name} 已断开");
+                Trace?.Invoke($"client disconnected name={link.Name} deviceId={link.DeviceId} deviceType={link.DeviceType}");
             }
 
             ssl?.Dispose();
@@ -674,10 +676,12 @@ internal sealed class ClientLink : IDisposable
     private volatile bool _running = true;
     private long _droppedAudio;
 
-    public ClientLink(SslStream stream, string name)
+    public ClientLink(SslStream stream, string name, string deviceId = "", string deviceType = DeviceTypes.Pc)
     {
         Stream = stream;
         Name = name;
+        DeviceId = deviceId;
+        DeviceType = deviceType;
         _sender = new Thread(SendLoop)
         {
             IsBackground = true,
@@ -689,6 +693,8 @@ internal sealed class ClientLink : IDisposable
 
     public SslStream Stream { get; }
     public string Name { get; }
+    public string DeviceId { get; }
+    public string DeviceType { get; }
     public long DroppedAudio => Interlocked.Read(ref _droppedAudio);
 
     public void StartSendLoop(CancellationToken token)

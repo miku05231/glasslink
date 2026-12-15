@@ -54,9 +54,9 @@ host.Start(45833);
 host.StartStream(monitor, monitor.Rect.Width, monitor.Rect.Height, fps, fps >= 120 ? 35000 : 16000);
 
 using var discovery = new DiscoveryService();
-discovery.StartHost(host.Name, 45833);
+discovery.StartHost(host.Name, 45833, host.DeviceId, host.DeviceType);
 
-Console.WriteLine("PIN=" + host.Pin);
+Console.WriteLine("DEVICE_ID=" + host.DeviceId + " TYPE=" + host.DeviceType);
 Console.Out.Flush();
 
 var quit = new ManualResetEventSlim(false);

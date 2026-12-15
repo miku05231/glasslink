@@ -58,8 +58,9 @@
                     </Border>
                     <Border Style="{StaticResource SoftCardStyle}">
                         <StackPanel Spacing="4">
-                            <TextBlock Text="识别码" FontSize="11" Foreground="{ThemeResource TextFaintBrush}" />
-                            <TextBlock x:Name="SidebarPin" Text="—" FontSize="20" FontFamily="Consolas" FontWeight="SemiBold" Foreground="{ThemeResource AccentBrush}" />
+                            <TextBlock Text="本机设备" FontSize="11" Foreground="{ThemeResource TextFaintBrush}" />
+                            <TextBlock x:Name="SidebarDeviceName" Text="—" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextMainBrush}" />
+                            <TextBlock x:Name="SidebarDeviceId" Text="—" FontSize="13" FontFamily="Consolas" FontWeight="SemiBold" Foreground="{ThemeResource AccentBrush}" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -87,14 +88,17 @@
 
                                 <Border Style="{StaticResource GlassCardStyle}">
                                     <StackPanel Spacing="14">
-                                        <TextBlock Text="本机识别码" Style="{StaticResource H2}" />
+                                        <TextBlock Text="本机设备" Style="{StaticResource H2}" />
 
-                                        <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
-                                            <StackPanel x:Name="PinPanel" Spacing="2" VerticalAlignment="Center">
-                                                <TextBlock x:Name="PinText" Text="——————" FontSize="40" FontFamily="Consolas" FontWeight="SemiBold" Foreground="{ThemeResource AccentBrush}" />
-                                                <TextBlock Text="对方连接时输入这 6 位" FontSize="11" Foreground="{ThemeResource TextDimBrush}" />
+                                        <StackPanel x:Name="DevicePanel" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                                            <Border Width="46" Height="46" CornerRadius="12" Background="{ThemeResource SubtleFillBrush}" VerticalAlignment="Center">
+                                                <FontIcon x:Name="LocalDeviceIcon" Glyph="&#xE7F8;" FontFamily="{StaticResource IconFont}" FontSize="22" Foreground="{ThemeResource AccentBrush}" />
+                                            </Border>
+                                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                <TextBlock x:Name="DeviceNameText" Text="—" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource TextMainBrush}" />
+                                                <TextBlock x:Name="DeviceIdText" Text="—" FontSize="18" FontFamily="Consolas" FontWeight="SemiBold" Foreground="{ThemeResource AccentBrush}" />
+                                                <TextBlock Text="同局域网设备会在「我的设备」里看到它，点击即可连接" FontSize="11" Foreground="{ThemeResource TextDimBrush}" />
                                             </StackPanel>
-
                                         </StackPanel>
 
                                         <Grid ColumnSpacing="20">
@@ -133,10 +137,10 @@
 
                                 <Border Grid.Column="1" Style="{StaticResource GlassCardStyle}">
                                     <StackPanel Spacing="12">
-                                        <TextBlock Text="连接其他电脑" Style="{StaticResource H2}" />
-                                        <TextBlock Text="填对方电脑的 IP 和它屏幕上的识别码，连上后鼠标移进窗口就能直接操作。" Style="{StaticResource Caption}" />
+                                        <TextBlock Text="连接其他设备" Style="{StaticResource H2}" />
+                                        <TextBlock Text="填对方设备的 IP（可在「我的设备」里直接点选），连上后鼠标移进窗口就能直接操作。" Style="{StaticResource Caption}" />
                                         <TextBox x:Name="ManualIp" PlaceholderText="对方 IP，例如 192.168.10.16" />
-                                        <PasswordBox x:Name="ManualPin" PlaceholderText="6 位识别码" MaxLength="6" />
+                                        <TextBox x:Name="ManualPort" PlaceholderText="端口（默认 45833）" MaxLength="5" />
                                         <Button Content="连接" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Stretch" Click="ManualConnect_Click" />
                                     </StackPanel>
                                 </Border>
@@ -150,13 +154,13 @@
                                 <Border Style="{StaticResource GlassCardStyle}">
                                     <StackPanel Spacing="6">
                                         <TextBlock Text="让对方看到这台电脑" Style="{StaticResource H2}" />
-                                        <TextBlock Text="对方在「连接其他电脑」里填这台机器的 IP 和上面的识别码，就能看到并操作本机屏幕。" Style="{StaticResource Caption}" />
+                                        <TextBlock Text="同一局域网内的设备会在「我的设备」里发现这台电脑，点击即可看到并操作本机屏幕。" Style="{StaticResource Caption}" />
                                     </StackPanel>
                                 </Border>
                                 <Border Grid.Column="1" Style="{StaticResource GlassCardStyle}">
                                     <StackPanel Spacing="6">
                                         <TextBlock Text="把手机当副屏" Style="{StaticResource H2}" />
-                                        <TextBlock Text="在本机加一块虚拟显示器，手机端选「连接电脑副屏」输入识别码，就是一块真正的扩展屏。" Style="{StaticResource Caption}" />
+                                        <TextBlock Text="在本机加一块虚拟显示器，手机端选「连接电脑副屏」并在附近设备里点选这台电脑，就是一块真正的扩展屏。" Style="{StaticResource Caption}" />
                                     </StackPanel>
                                 </Border>
                             </Grid>
@@ -205,8 +209,8 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel>
-                                            <TextBlock Text="配对码" FontSize="11" Foreground="{ThemeResource TextDimBrush}" />
-                                            <TextBlock x:Name="HostPinText" Text="—" FontSize="30" FontFamily="Consolas" FontWeight="SemiBold" Foreground="{ThemeResource AccentBrush}" />
+                                            <TextBlock Text="设备 ID" FontSize="11" Foreground="{ThemeResource TextDimBrush}" />
+                                            <TextBlock x:Name="HostDeviceIdText" Text="—" FontSize="24" FontFamily="Consolas" FontWeight="SemiBold" Foreground="{ThemeResource AccentBrush}" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="1">
                                             <TextBlock Text="画面" FontSize="11" Foreground="{ThemeResource TextDimBrush}" />
@@ -245,7 +249,7 @@
                                     <TextBlock Text="使用顺序" Style="{StaticResource H2}" />
                                     <TextBlock Text="1. 点击「添加并开始共享」，Windows 会多出一块 ParsecVDA 显示器。" Style="{StaticResource Caption}" />
                                     <TextBlock Text="2. 在「显示设置」里把它拖到合适的位置，选择分辨率与方向。" Style="{StaticResource Caption}" />
-                                    <TextBlock Text="3. 手机端选择「连接电脑副屏」，输入上方配对码即可。" Style="{StaticResource Caption}" />
+                                    <TextBlock Text="3. 手机端选择「连接电脑副屏」，在附近设备里点选这台电脑即可。" Style="{StaticResource Caption}" />
                                     <TextBlock Text="4. 目录窗口拖到虚拟屏上，手机就会实时显示，触摸可操作鼠标。" Style="{StaticResource Caption}" />
                                 </StackPanel>
                             </Border>
@@ -284,7 +288,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Spacing="8">
                                         <TextBlock Text="远程控制" Style="{StaticResource H2}" />
-                                        <TextBlock Text="开启后本机启动即进入可连接状态，同一局域网的设备输入 6 位配对码就能看到并操作本机屏幕。关闭后停止监听。" Style="{StaticResource Caption}" />
+                                        <TextBlock Text="开启后本机启动即进入可连接状态，同一局域网内的设备点选本机就能看到并操作屏幕。关闭后停止监听。" Style="{StaticResource Caption}" />
                                         <TextBlock x:Name="RemoteControlHint" Text="当前：未监听" Style="{StaticResource Caption}" />
                                     </StackPanel>
                                     <ToggleSwitch
@@ -306,7 +310,7 @@
                             <Border Style="{StaticResource GlassCardStyle}">
                                 <StackPanel Spacing="12">
                                     <TextBlock Text="安全" Style="{StaticResource H2}" />
-                                    <TextBlock Text="TLS 1.3 加密，首次连接需要主机屏幕上的 6 位配对码。" Style="{StaticResource Caption}" />
+                                    <TextBlock Text="TLS 1.3 加密，按局域网内发现的设备 ID 识别连接。" Style="{StaticResource Caption}" />
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource GlassCardStyle}">
@@ -335,7 +339,7 @@
                     <TextBlock x:Name="StatusBarDriver" Text="" FontSize="11" Foreground="{ThemeResource TextDimBrush}" VerticalAlignment="Center" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="16" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <TextBlock x:Name="StatusBarPin" Text="识别码 —" FontSize="11" Foreground="{ThemeResource TextDimBrush}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="StatusBarDevice" Text="设备 —" FontSize="11" Foreground="{ThemeResource TextDimBrush}" VerticalAlignment="Center" />
                     <TextBlock x:Name="StatusBarClients" Text="0 个连接" FontSize="11" Foreground="{ThemeResource TextDimBrush}" VerticalAlignment="Center" />
                     <TextBlock Text="局域网 · TLS 1.3" FontSize="11" Foreground="{ThemeResource TextFaintBrush}" VerticalAlignment="Center" />
                 </StackPanel>

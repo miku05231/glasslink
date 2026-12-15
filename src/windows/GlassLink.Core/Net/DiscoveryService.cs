@@ -8,7 +8,13 @@ using System.Threading.Tasks;
 
 namespace GlassLink.Core.Net;
 
-public sealed record DiscoveredHost(string Name, string Address, int Port, bool Secure);
+public sealed record DiscoveredHost(
+    string Name,
+    string Address,
+    int Port,
+    bool Secure,
+    string DeviceId = "",
+    string DeviceType = DeviceTypes.Pc);
 
 public sealed class DiscoveryService : IDisposable
 {
@@ -20,15 +26,19 @@ public sealed class DiscoveryService : IDisposable
     private volatile bool _running;
     private string _name = Environment.MachineName;
     private int _port = 45833;
+    private string _deviceId = string.Empty;
+    private string _deviceType = DeviceTypes.Pc;
     private bool _isHost;
 
     public event Action<DiscoveredHost>? HostFound;
 
-    public void StartHost(string name, int port)
+    public void StartHost(string name, int port, string deviceId = "", string? deviceType = null)
     {
         Stop();
         _name = name;
         _port = port;
+        _deviceId = deviceId;
+        _deviceType = DeviceTypes.Normalize(deviceType);
         _isHost = true;
         StartSocket();
         _announceThread = new Thread(AnnounceLoop) { IsBackground = true, Name = "GlassLink.Announce" };
@@ -60,15 +70,7 @@ public sealed class DiscoveryService : IDisposable
     {
         while (_running)
         {
-            Broadcast(new
-            {
-                magic = "GLS1D",
-                name = _name,
-                port = _port,
-                role = "host",
-                secure = true,
-                ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
-            });
+            Broadcast(BuildAnnounce());
             Thread.Sleep(2000);
         }
     }
@@ -80,6 +82,21 @@ public sealed class DiscoveryService : IDisposable
             Broadcast(new { magic = "GLS1P", ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
             Thread.Sleep(3000);
         }
+    }
+
+    private object BuildAnnounce()
+    {
+        return new
+        {
+            magic = "GLS1D",
+            name = _name,
+            port = _port,
+            role = "host",
+            secure = true,
+            deviceId = _deviceId,
+            deviceType = _deviceType,
+            ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+        };
     }
 
     private void Broadcast(object message)
@@ -122,22 +139,18 @@ public sealed class DiscoveryService : IDisposable
                     var name = root.TryGetProperty("name", out var nameElement) ? nameElement.GetString() : null;
                     var port = root.TryGetProperty("port", out var portElement) ? portElement.GetInt32() : 45833;
                     var secure = root.TryGetProperty("secure", out var secureElement) && secureElement.GetBoolean();
+                    var deviceId = root.TryGetProperty("deviceId", out var idElement) ? idElement.GetString() ?? string.Empty : string.Empty;
+                    var deviceType = root.TryGetProperty("deviceType", out var typeElement)
+                        ? DeviceTypes.Normalize(typeElement.GetString())
+                        : DeviceTypes.Pc;
                     if (!string.IsNullOrEmpty(name))
                     {
-                        HostFound?.Invoke(new DiscoveredHost(name, any.Address.ToString(), port, secure));
+                        HostFound?.Invoke(new DiscoveredHost(name, any.Address.ToString(), port, secure, deviceId, deviceType));
                     }
                 }
                 else if (magic == "GLS1P" && _isHost)
                 {
-                    var reply = JsonSerializer.SerializeToUtf8Bytes(new
-                    {
-                        magic = "GLS1D",
-                        name = _name,
-                        port = _port,
-                        role = "host",
-                        secure = true,
-                        ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
-                    }, ControlJson.Options);
+                    var reply = JsonSerializer.SerializeToUtf8Bytes(BuildAnnounce(), ControlJson.Options);
                     udp.Send(reply, reply.Length, any);
                 }
             }

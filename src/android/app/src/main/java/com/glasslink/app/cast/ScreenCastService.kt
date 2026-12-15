@@ -346,20 +346,18 @@ class ScreenCastService : Service() {
         }
 
         val hello = JSONObject(String(payload, Charsets.UTF_8))
-        if (hello.optString("pin") != pin) {
-            Proto.writeControl(
-                output,
-                """{"type":"welcome","error":"配对码错误","name":"Android"}""",
-                writeLock
-            )
-            return
-        }
-
-        Proto.writeControl(
-            output,
-            """{"type":"welcome","name":"Android 手机","error":null,"version":1}""",
-            writeLock
+        Log.i(
+            "GlassLinkCast",
+            "client hello name=${hello.optString("name")} deviceId=${hello.optString("deviceId")} deviceType=${hello.optString("deviceType")}"
         )
+        val welcome = JSONObject()
+            .put("type", "welcome")
+            .put("name", "Android 手机")
+            .put("deviceId", com.glasslink.app.net.DeviceIdentity.id)
+            .put("deviceType", com.glasslink.app.net.DeviceIdentity.TYPE_PHONE)
+            .put("version", 1)
+            .toString()
+        Proto.writeControl(output, welcome, writeLock)
         Proto.writeControl(
             output,
             """{"type":"display","width":$width,"height":$height,"fps":60,"rotation":0,"interactive":false}""",

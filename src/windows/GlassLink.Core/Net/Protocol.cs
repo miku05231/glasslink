@@ -86,6 +86,15 @@ public static class ControlJson
     public static byte[] Serialize(object message) => JsonSerializer.SerializeToUtf8Bytes(message, Options);
 }
 
+public static class DeviceTypes
+{
+    public const string Pc = "pc";
+    public const string Phone = "phone";
+
+    public static string Normalize(string? value)
+        => string.Equals(value, Phone, StringComparison.OrdinalIgnoreCase) ? Phone : Pc;
+}
+
 public static class ControlTypes
 {
     public const string Hello = "hello";
@@ -105,12 +114,15 @@ public static class ControlTypes
 public sealed record HelloMessage(
     string Type = ControlTypes.Hello,
     string Name = "Android",
-    string? Pin = null,
+    string DeviceId = "",
+    string DeviceType = DeviceTypes.Pc,
     int Version = 1);
 
 public sealed record WelcomeMessage(
     string Type = ControlTypes.Welcome,
     string Name = "Windows",
+    string DeviceId = "",
+    string DeviceType = DeviceTypes.Pc,
     string? Error = null,
     int Version = 1);
 

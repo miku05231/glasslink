@@ -302,7 +302,7 @@ private fun SenderScreen(
                     Text("电脑端怎么连", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(10.dp))
                     Text("1. 打开 Windows 版 GlassLink。", color = TextDim, fontSize = 12.sp)
-                    Text("2. 在「附近的设备」下方输入手机显示的地址与配对码。", color = TextDim, fontSize = 12.sp)
+                    Text("2. 在「附近的设备」下方输入手机显示的地址。", color = TextDim, fontSize = 12.sp)
                     Text("3. 点「连接」，画面会出现在 GlassLink 接收窗口里。", color = TextDim, fontSize = 12.sp)
                 }
             }

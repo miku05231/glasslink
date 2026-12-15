@@ -18,9 +18,9 @@ import javax.net.ssl.X509TrustManager
 class StreamClient(
     private val host: String,
     private val port: Int,
-    private val pin: String,
     private val deviceName: String,
-    private val listener: Listener
+    private val listener: Listener,
+    private val deviceType: String = DeviceIdentity.TYPE_PHONE
 ) {
     interface Listener {
         fun onDisplay(width: Int, height: Int, fps: Int, rotation: Int)
@@ -64,7 +64,8 @@ class StreamClient(
             val hello = JSONObject()
                 .put("type", "hello")
                 .put("name", deviceName)
-                .put("pin", pin)
+                .put("deviceId", DeviceIdentity.id)
+                .put("deviceType", deviceType)
                 .put("version", 1)
                 .toString()
             Proto.writeControl(out, hello, writeLock)
@@ -91,7 +92,7 @@ class StreamClient(
                             welcomed = true
                         }
                         "denied" -> {
-                            listener.onError("配对码错误")
+                            listener.onError(json.optString("reason", "连接被拒绝"))
                             return
                         }
                         "display" -> {
