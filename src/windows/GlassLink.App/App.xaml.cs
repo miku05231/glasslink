@@ -8,6 +8,7 @@ namespace GlassLink;
 public partial class App : Application
 {
     private Window? _window;
+    private TrayIcon? _tray;
 
     public App()
     {
@@ -28,7 +29,12 @@ public partial class App : Application
             }
             else
             {
-                _window = new MainWindow();
+                var main = new MainWindow();
+                main.SetTrayTip = tip => _tray?.UpdateTip(tip);
+                main.HintToTray = () => _tray?.ShowBalloon("GlassLink 仍在后台运行", "点击托盘图标可重新打开，右键可选择退出。");
+                main.Closed += (_, _) => DisposeTray();
+                _window = main;
+                _tray = new TrayIcon("GlassLink · 远程协助", ShowMainWindow, ExitApp);
             }
 
             Program.Log("window constructed");
@@ -45,5 +51,40 @@ public partial class App : Application
             Program.Log("launch failed: " + ex);
             throw;
         }
+    }
+
+    private void ShowMainWindow()
+    {
+        if (_window == null)
+        {
+            return;
+        }
+
+        if (_window.AppWindow.Presenter is OverlappedPresenter presenter &&
+            presenter.State == OverlappedPresenterState.Minimized)
+        {
+            presenter.Restore();
+        }
+
+        _window.AppWindow.Show();
+        _window.Activate();
+    }
+
+    private void ExitApp()
+    {
+        DisposeTray();
+        if (_window is MainWindow main)
+        {
+            main.AllowClose = true;
+        }
+
+        _window?.Close();
+        Application.Current.Exit();
+    }
+
+    private void DisposeTray()
+    {
+        _tray?.Dispose();
+        _tray = null;
     }
 }

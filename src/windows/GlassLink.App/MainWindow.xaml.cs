@@ -32,6 +32,10 @@ public sealed partial class MainWindow : Window
     private Brush _accentGradient = null!;
     private Brush _primaryText = null!;
     private bool _light;
+    internal Action<string>? SetTrayTip { get; set; }
+    internal bool AllowClose { get; set; }
+    internal Action? HintToTray { get; set; }
+
     private bool _syncingUi;
     private string _displaySignature = string.Empty;
     private bool _syncingAudio;
@@ -48,6 +52,16 @@ public sealed partial class MainWindow : Window
         _dispatcher = DispatcherQueue.GetForCurrentThread();
         _state.Changed += () => _dispatcher.TryEnqueue(UpdateUi);
         _state.Initialize();
+        AppWindow.Closing += (_, args) =>
+        {
+            if (!AllowClose)
+            {
+                args.Cancel = true;
+                AppWindow.Hide();
+                Program.Log("main window hidden to tray");
+                HintToTray?.Invoke();
+            }
+        };
         Closed += (_, _) =>
         {
             _state.Dispose();
@@ -163,6 +177,10 @@ public sealed partial class MainWindow : Window
         StatusBarDriver.Text = _state.DriverStatus();
         StatusBarPin.Text = pinReady ? $"识别码 {_state.Pin}" : "识别码 —";
         StatusBarClients.Text = $"{_state.Clients} 个连接";
+        var tip = _state.IsHosting || _state.IsListening
+            ? $"GlassLink · {_state.Status} · {_state.Clients} 个连接"
+            : $"GlassLink · {_state.Status}";
+        SetTrayTip?.Invoke(tip);
         var live = _state.IsHosting || _state.IsListening;
         StatusBarDot.Foreground = live
             ? new SolidColorBrush(_light ? Color.FromArgb(255, 0x0F, 0x7B, 0x5A) : Color.FromArgb(255, 0x6B, 0xE3, 0xB8))
