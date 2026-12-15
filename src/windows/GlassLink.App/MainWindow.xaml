@@ -189,10 +189,12 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                            <TextBlock Text="虚拟屏帧率" FontSize="12" Foreground="{ThemeResource TextDimBrush}" VerticalAlignment="Center" />
-                                            <ComboBox x:Name="FpsCombo" SelectedIndex="0" Width="110">
-                                                <ComboBoxItem Content="60 Hz" />
-                                                <ComboBoxItem Content="144 Hz" />
+                                            <TextBlock Text="串流帧率" FontSize="12" Foreground="{ThemeResource TextDimBrush}" VerticalAlignment="Center" />
+                                            <ComboBox x:Name="FpsCombo" SelectedIndex="0" Width="120" SelectionChanged="FpsCombo_SelectionChanged">
+                                                <ComboBoxItem Content="60 Hz" Tag="60" />
+                                                <ComboBoxItem Content="120 Hz" Tag="120" />
+                                                <ComboBoxItem Content="144 Hz" Tag="144" />
+                                                <ComboBoxItem Content="240 Hz" Tag="240" />
                                             </ComboBox>
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">

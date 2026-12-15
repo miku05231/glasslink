@@ -18,8 +18,6 @@ public sealed unsafe class H264Decoder : IDisposable
     private AVPacket* _packet;
     private AVFrame* _frame;
     private SwsContext* _sws;
-    private byte* _bgraBuffer;
-    private int _bufferSize;
     private int _srcWidth;
     private int _srcHeight;
     private AVPixelFormat _srcFormat;
@@ -119,11 +117,6 @@ public sealed unsafe class H264Decoder : IDisposable
             RecreateScaler(width, height, format, outWidth, outHeight);
         }
 
-        var dstData = new byte*[4];
-        dstData[0] = _bgraBuffer;
-        var dstStride = new[] { outWidth * 4, 0, 0, 0 };
-        ffmpeg.sws_scale(_sws, _frame->data, _frame->linesize, 0, height, dstData, dstStride);
-
         var stride = outWidth * 4;
         var length = stride * outHeight;
         var slot = _bufferIndex;
@@ -135,7 +128,13 @@ public sealed unsafe class H264Decoder : IDisposable
             _buffers[slot] = data;
         }
 
-        System.Runtime.InteropServices.Marshal.Copy((IntPtr)_bgraBuffer, data, 0, data.Length);
+        fixed (byte* dst = data)
+        {
+            var dstData = new byte*[4];
+            dstData[0] = dst;
+            var dstStride = new[] { stride, 0, 0, 0 };
+            ffmpeg.sws_scale(_sws, _frame->data, _frame->linesize, 0, height, dstData, dstStride);
+        }
 
         var result = new DecodedFrame
         {
@@ -169,24 +168,16 @@ public sealed unsafe class H264Decoder : IDisposable
             _sws = null;
         }
 
-        if (_bgraBuffer != null)
-        {
-            ffmpeg.av_free(_bgraBuffer);
-            _bgraBuffer = null;
-        }
-
         _sws = ffmpeg.sws_getContext(
             width, height, format,
             outWidth, outHeight, AVPixelFormat.AV_PIX_FMT_BGRA,
-            2, null, null, null);
+            (int)SwsFlags.SWS_FAST_BILINEAR, null, null, null);
 
         if (_sws == null)
         {
             throw new InvalidOperationException("sws_getContext failed");
         }
 
-        _bufferSize = ffmpeg.av_image_get_buffer_size(AVPixelFormat.AV_PIX_FMT_BGRA, outWidth, outHeight, 1);
-        _bgraBuffer = (byte*)ffmpeg.av_malloc((ulong)_bufferSize);
         _srcWidth = width;
         _srcHeight = height;
         _srcFormat = format;
@@ -200,12 +191,6 @@ public sealed unsafe class H264Decoder : IDisposable
         {
             ffmpeg.sws_freeContext(_sws);
             _sws = null;
-        }
-
-        if (_bgraBuffer != null)
-        {
-            ffmpeg.av_free(_bgraBuffer);
-            _bgraBuffer = null;
         }
 
         if (_frame != null)

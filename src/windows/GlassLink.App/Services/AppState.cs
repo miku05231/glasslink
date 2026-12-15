@@ -74,6 +74,8 @@ public sealed class AppState : IDisposable
     public string Status { get; private set; } = "就绪";
     public string? LastError { get; private set; }
     public bool IsHosting => Host.IsStreaming;
+
+    public int Fps => Host.Fps <= 0 ? NormalizeFps(_settings.Fps) : Host.Fps;
     public bool IsListening => Host.IsRunning;
     public bool AllowRemoteControl => _settings.AllowRemoteControl;
 
@@ -187,8 +189,8 @@ public sealed class AppState : IDisposable
             }
 
             Host.Name = DeviceName;
-            var fps = _settings.Fps >= 120 ? 144 : 60;
-            var bitrate = fps >= 120 ? 35000 : 18000;
+            var fps = NormalizeFps(_settings.Fps);
+            var bitrate = BitrateFor(fps);
             Host.StartStream(monitor, monitor.Rect.Width, monitor.Rect.Height, fps, bitrate);
 
             Discovery.Stop();
@@ -235,6 +237,22 @@ public sealed class AppState : IDisposable
         return true;
     }
 
+    public static int NormalizeFps(int fps) => fps switch
+    {
+        >= 200 => 240,
+        >= 130 => 144,
+        >= 100 => 120,
+        _ => 60
+    };
+
+    public static int BitrateFor(int fps) => fps switch
+    {
+        >= 200 => 60000,
+        >= 130 => 42000,
+        >= 100 => 35000,
+        _ => 18000
+    };
+
     public bool StartHosting(bool virtualDisplay, int fps, out string message)
     {
         message = string.Empty;
@@ -269,7 +287,7 @@ public sealed class AppState : IDisposable
                     return false;
                 }
 
-                fps = fps >= 120 ? 144 : 60;
+                fps = NormalizeFps(fps);
                 var modeSet = DisplayManager.SetMode(monitor.GdiDeviceName, 2560, 1080, fps);
                 Program.Log($"hosting: set mode 2560x1080@{fps} = {modeSet}");
                 if (!modeSet)
@@ -298,7 +316,8 @@ public sealed class AppState : IDisposable
             }
 
             Host.Name = DeviceName;
-            var bitrate = fps >= 120 ? 35000 : 18000;
+            fps = NormalizeFps(fps);
+            var bitrate = BitrateFor(fps);
             Program.Log($"hosting: start stream {monitor.GdiDeviceName} {monitor.Rect.Width}x{monitor.Rect.Height}@{fps}");
             Host.StartStream(monitor, monitor.Rect.Width, monitor.Rect.Height, fps, bitrate);
             Program.Log("hosting: stream started");
@@ -319,6 +338,44 @@ public sealed class AppState : IDisposable
             Program.Log("hosting failed: " + ex);
             LastError = ex.ToString();
             Changed?.Invoke();
+            return false;
+        }
+    }
+
+    /// <summary>Re-encodes the current monitor at a new frame rate without dropping listeners.</summary>
+    public bool RestartWithFps(int fps, out string message)
+    {
+        message = string.Empty;
+        try
+        {
+            fps = NormalizeFps(fps);
+            var monitor = Host.Monitor;
+            if (!Host.IsStreaming || monitor == null)
+            {
+                _settings.Fps = fps;
+                _settings.CaptureFps = fps;
+                SettingsStore.Save(_settings);
+                return true;
+            }
+
+            var bitrate = BitrateFor(fps);
+            Host.StartStream(monitor, monitor.Rect.Width, monitor.Rect.Height, fps, bitrate);
+            _settings.Fps = fps;
+            _settings.CaptureFps = fps;
+            SettingsStore.Save(_settings);
+            lock (_gate)
+            {
+                Status = $"正在串流 {monitor.Rect.Width}×{monitor.Rect.Height}@{fps}";
+            }
+
+            Program.Log($"fps changed to {fps} bitrate={bitrate}");
+            Changed?.Invoke();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            message = ex.Message;
+            Program.Log("RestartWithFps failed: " + ex);
             return false;
         }
     }

@@ -220,6 +220,12 @@ public sealed partial class MainWindow : Window
             HostDisplayCombo.IsEnabled = hosting;
             SyncHostDisplayCombo();
 
+            var fpsIndex = _state.Fps >= 200 ? 3 : _state.Fps >= 130 ? 2 : _state.Fps >= 100 ? 1 : 0;
+            if (FpsCombo.SelectedIndex != fpsIndex)
+            {
+                FpsCombo.SelectedIndex = fpsIndex;
+            }
+
             _syncingAudio = true;
             AudioToggle.IsOn = _state.AudioEnabled;
             AudioToggle.IsEnabled = hosting;
@@ -406,7 +412,33 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private int SelectedFps() => FpsCombo.SelectedIndex == 1 ? 144 : 60;
+    private int SelectedFps()
+    {
+        if (FpsCombo.SelectedItem is ComboBoxItem item && item.Tag is string tag && int.TryParse(tag, out var fps))
+        {
+            return AppState.NormalizeFps(fps);
+        }
+
+        return 60;
+    }
+
+    private void FpsCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingUi || !_state.IsHosting)
+        {
+            return;
+        }
+
+        var fps = SelectedFps();
+        _ = Task.Run(() =>
+        {
+            var ok = _state.RestartWithFps(fps, out var message);
+            if (!ok)
+            {
+                Program.Log("restart with fps failed: " + message);
+            }
+        });
+    }
 
     private void AudioToggle_Toggled(object sender, RoutedEventArgs e)
     {
@@ -452,9 +484,10 @@ public sealed partial class MainWindow : Window
     {
         StartVirtualButton.IsEnabled = false;
         TitleStatus.Text = "正在准备串流…";
+        var fps = SelectedFps();
         var result = await Task.Run(() =>
         {
-            var ok = _state.StartHosting(false, 60, out var message);
+            var ok = _state.StartHosting(false, fps, out var message);
             return (ok, message);
         });
 

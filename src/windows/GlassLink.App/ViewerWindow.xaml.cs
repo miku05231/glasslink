@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -28,9 +29,13 @@ public sealed partial class ViewerWindow : Window
     private ClientSession? _session;
     private int _videoWidth;
     private int _videoHeight;
-    private DecodedFrame? _pendingFrame;
-    private int _renderQueued;
-    private long _frameCount;
+    private readonly object _frameGate = new();
+    private DecodedFrame? _latestFrame;
+    private int _framesInFlight;
+    private readonly AutoResetEvent _frameSignal = new(false);
+    private Thread? _renderThread;
+    private volatile bool _renderRunning;
+    private long _presented;
     private DateTime _fpsWindow = DateTime.UtcNow;
     private bool _fullscreen;
     private bool _autoSized;
@@ -85,12 +90,21 @@ public sealed partial class ViewerWindow : Window
             Program.Log($"connected to {_host}:{_port} name={_session.Name} deviceId={deviceId} deviceType={_session.DeviceType}");
             _session.FrameReady += frame =>
             {
-                _pendingFrame = frame;
-                if (Interlocked.Exchange(ref _renderQueued, 1) == 0)
+                lock (_frameGate)
                 {
-                    _dispatcher.TryEnqueue(RenderPending);
+                    _latestFrame = frame;
                 }
+
+                _frameSignal.Set();
             };
+            _renderRunning = true;
+            _renderThread = new Thread(RenderLoop)
+            {
+                IsBackground = true,
+                Name = "GlassLink.Render",
+                Priority = ThreadPriority.AboveNormal
+            };
+            _renderThread.Start();
             _session.DisplayReceived += display => _dispatcher.TryEnqueue(() =>
             {
                 var changed = _videoWidth != display.Width || _videoHeight != display.Height;
@@ -208,38 +222,53 @@ public sealed partial class ViewerWindow : Window
         _session.SelectDisplay(index);
     }
 
-    private void RenderPending()
+    private void RenderLoop()
     {
-        Interlocked.Exchange(ref _renderQueued, 0);
-        var frame = _pendingFrame;
-        _pendingFrame = null;
-        if (frame == null)
+        while (_renderRunning && _session != null)
         {
-            return;
-        }
+            _frameSignal.WaitOne(50);
+            if (!_renderRunning)
+            {
+                return;
+            }
 
-        try
-        {
-            _presenter.Present(frame.Bgra, frame.Width, frame.Height);
-            if (!_loggedFirstFrame)
+            DecodedFrame? frame;
+            lock (_frameGate)
             {
-                _loggedFirstFrame = true;
-                Program.Log($"first frame {frame.Width}x{frame.Height} bytes={frame.Bgra.Length}");
+                frame = _latestFrame;
+                _latestFrame = null;
             }
-            _frameCount++;
-            var now = DateTime.UtcNow;
-            if ((now - _fpsWindow).TotalSeconds >= 1)
+
+            if (frame == null)
             {
-                var fps = _frameCount / (now - _fpsWindow).TotalSeconds;
-                Program.Log($"render fps={fps:F1} video={_videoWidth}x{_videoHeight}");
-                StatsText.Text = $"解码 {_lastDecodeMs:F1} ms · 渲染 {fps:F0} fps · {_videoWidth}×{_videoHeight}";
-                _frameCount = 0;
-                _fpsWindow = now;
+                continue;
             }
-        }
-        catch (Exception ex)
-        {
-            ShowError(ex.Message);
+
+            try
+            {
+                _presenter.Present(frame.Bgra, frame.Width, frame.Height);
+                if (!_loggedFirstFrame)
+                {
+                    _loggedFirstFrame = true;
+                    Program.Log($"first frame {frame.Width}x{frame.Height} bytes={frame.Bgra.Length}");
+                }
+
+                _presented++;
+                var now = DateTime.UtcNow;
+                if ((now - _fpsWindow).TotalSeconds >= 1)
+                {
+                    var fps = _presented / (now - _fpsWindow).TotalSeconds;
+                    Program.Log($"render fps={fps:F1} video={_videoWidth}x{_videoHeight}");
+                    _presented = 0;
+                    _fpsWindow = now;
+                    var text = $"解码 {_lastDecodeMs:F1} ms · 渲染 {fps:F0} fps · {_videoWidth}×{_videoHeight}";
+                    _dispatcher.TryEnqueue(() => StatsText.Text = text);
+                }
+            }
+            catch (Exception ex)
+            {
+                Program.Log("render failed: " + ex.Message);
+            }
         }
     }
 
@@ -509,6 +538,9 @@ public sealed partial class ViewerWindow : Window
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
+        _renderRunning = false;
+        _frameSignal.Set();
+        _renderThread?.Join(500);
         _session?.Dispose();
         _session = null;
         if (_audio != null)

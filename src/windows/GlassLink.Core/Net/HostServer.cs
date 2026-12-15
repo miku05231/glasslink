@@ -210,6 +210,9 @@ public sealed class HostServer : IDisposable
 
         encoder.Start(dxgi, width, height, fps, _bitrateKbps);
         _encoder = encoder;
+        _lastEncodedLog = encoder.EncodedFrames;
+        _lastEncodedTime = Environment.TickCount64;
+        _encodedLogTimer ??= new Timer(_ => LogEncodedRate(), null, 1000, 1000);
         _width = encoder.Width;
         _height = encoder.Height;
         lock (_traceGate)
@@ -220,6 +223,31 @@ public sealed class HostServer : IDisposable
         Trace?.Invoke(
             $"encoder start display={monitor.GdiDeviceName} dxgi={dxgi} {_width}x{_height}@{fps} " +
             $"target={monitor.Rect.Left},{monitor.Rect.Top},{monitor.Rect.Width},{monitor.Rect.Height}");
+    }
+
+    private long _lastEncodedLog;
+    private long _lastEncodedTime;
+    private Timer? _encodedLogTimer;
+
+    private void LogEncodedRate()
+    {
+        var encoder = _encoder;
+        if (encoder == null)
+        {
+            return;
+        }
+
+        var now = encoder.EncodedFrames;
+        var ms = Environment.TickCount64 - _lastEncodedTime;
+        if (ms <= 0)
+        {
+            return;
+        }
+
+        var fps = (now - _lastEncodedLog) * 1000.0 / ms;
+        _lastEncodedLog = now;
+        _lastEncodedTime = Environment.TickCount64;
+        Trace?.Invoke($"host encode fps={fps:F1} target={_fps} clients={ClientCount}");
     }
 
     private void BroadcastDisplayState()

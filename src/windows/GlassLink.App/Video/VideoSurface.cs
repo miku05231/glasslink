@@ -78,7 +78,7 @@ public sealed class VideoSurface : IDisposable
             _context.CopyResource(_backBuffer, _texture);
         }
 
-        _swapChain?.Present(1, PresentFlags.None);
+        _swapChain?.Present(0, PresentFlags.None);
     }
 
     private void Recreate(int width, int height)

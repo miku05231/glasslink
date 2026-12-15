@@ -11,6 +11,8 @@ internal sealed class AppSettings
 
     public int Fps { get; set; } = 60;
 
+    public int CaptureFps { get; set; } = 0;
+
     /// <summary>"dark" or "light".</summary>
     public string Theme { get; set; } = "dark";
 }
