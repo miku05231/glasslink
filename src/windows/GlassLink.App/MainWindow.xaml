@@ -13,9 +13,7 @@
 
         <Grid x:Name="AppTitleBar" Grid.Row="0" Padding="18,0,150,0" Background="Transparent">
             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <Border Width="22" Height="22" CornerRadius="4" Background="{ThemeResource AccentBrush}">
-                    <Border Width="8" Height="8" CornerRadius="2" Background="{ThemeResource PrimaryTextBrush}" />
-                </Border>
+                <Image Width="22" Height="22" Source="Assets/app.ico" Stretch="Uniform" />
                 <TextBlock Text="GlassLink" FontSize="15" FontWeight="SemiBold" Foreground="{ThemeResource TextMainBrush}" />
                 <Border Background="{ThemeResource SubtleFillBrush}" BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="8,3">
                     <TextBlock x:Name="TitleStatus" Text="就绪" FontSize="11" Foreground="{ThemeResource TextDimBrush}" />
