@@ -8,6 +8,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <Grid x:Name="AppTitleBar" Grid.Row="0" Padding="18,0,150,0" Background="Transparent">
@@ -320,5 +321,25 @@
                 </Grid>
             </Grid>
         </Grid>
+
+        <Border
+            Grid.Row="2"
+            BorderBrush="{ThemeResource DividerBrush}"
+            BorderThickness="0,1,0,0"
+            Padding="20,7,20,9">
+            <Grid>
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock x:Name="StatusBarDot" Text="●" FontSize="10" Foreground="{ThemeResource MintBrush}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="StatusBarState" Text="就绪" FontSize="11" Foreground="{ThemeResource TextDimBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="·" FontSize="11" Foreground="{ThemeResource TextFaintBrush}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="StatusBarDriver" Text="" FontSize="11" Foreground="{ThemeResource TextDimBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="16" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock x:Name="StatusBarPin" Text="识别码 —" FontSize="11" Foreground="{ThemeResource TextDimBrush}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="StatusBarClients" Text="0 个连接" FontSize="11" Foreground="{ThemeResource TextDimBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="局域网 · TLS 1.3" FontSize="11" Foreground="{ThemeResource TextFaintBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Grid>
+        </Border>
     </Grid>
 </Window>

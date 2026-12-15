@@ -107,6 +107,18 @@ public sealed partial class MainWindow : Window
         ThemeLightButton.Foreground = _light ? _primaryText : _textMain;
         ThemeDarkButton.Foreground = _light ? _textMain : _primaryText;
 
+        var bar = AppWindow.TitleBar;
+        var fg = _light ? Color.FromArgb(255, 0x1A, 0x1A, 0x1A) : Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
+        var dim = _light ? Color.FromArgb(255, 0x8A, 0x8A, 0x8A) : Color.FromArgb(255, 0x8A, 0x8A, 0x8A);
+        bar.ButtonBackgroundColor = Colors.Transparent;
+        bar.ButtonInactiveBackgroundColor = Colors.Transparent;
+        bar.ButtonForegroundColor = fg;
+        bar.ButtonInactiveForegroundColor = dim;
+        bar.ButtonHoverForegroundColor = fg;
+        bar.ButtonPressedForegroundColor = fg;
+        bar.ButtonHoverBackgroundColor = _light ? Color.FromArgb(20, 0, 0, 0) : Color.FromArgb(24, 0xFF, 0xFF, 0xFF);
+        bar.ButtonPressedBackgroundColor = _light ? Color.FromArgb(30, 0, 0, 0) : Color.FromArgb(36, 0xFF, 0xFF, 0xFF);
+
         UpdateUi();
     }
 
@@ -147,6 +159,14 @@ public sealed partial class MainWindow : Window
     {
         TitleStatus.Text = _state.Status;
         var pinReady = _state.IsHosting || _state.IsListening;
+        StatusBarState.Text = _state.Status;
+        StatusBarDriver.Text = _state.DriverStatus();
+        StatusBarPin.Text = pinReady ? $"识别码 {_state.Pin}" : "识别码 —";
+        StatusBarClients.Text = $"{_state.Clients} 个连接";
+        var live = _state.IsHosting || _state.IsListening;
+        StatusBarDot.Foreground = live
+            ? new SolidColorBrush(_light ? Color.FromArgb(255, 0x0F, 0x7B, 0x5A) : Color.FromArgb(255, 0x6B, 0xE3, 0xB8))
+            : new SolidColorBrush(_light ? Color.FromArgb(255, 0x8A, 0x8A, 0x8A) : Color.FromArgb(135, 0xFF, 0xFF, 0xFF));
         SidebarPin.Text = pinReady ? _state.Pin : "—";
         var driver = _state.DriverStatus();
         DriverText.Text = driver;
