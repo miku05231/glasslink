@@ -12,11 +12,11 @@
         <Border
             x:Name="TopHud"
             VerticalAlignment="Top"
-            Margin="18"
-            Padding="14,10"
-            CornerRadius="20"
+            Margin="14"
+            Padding="12,8"
+            CornerRadius="8"
             Background="{ThemeResource HudBrush}"
-            BorderBrush="#33FFFFFF"
+            BorderBrush="#26FFFFFF"
             BorderThickness="1">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -47,11 +47,11 @@
         <Border
             x:Name="BottomHud"
             VerticalAlignment="Bottom"
-            Margin="18"
-            Padding="14,9"
-            CornerRadius="16"
+            Margin="14"
+            Padding="12,8"
+            CornerRadius="8"
             Background="{ThemeResource HudBrush}"
-            BorderBrush="#22FFFFFF"
+            BorderBrush="#1FFFFFFF"
             BorderThickness="1">
             <Grid>
                 <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
@@ -66,10 +66,10 @@
             <Border
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
-                Padding="26"
-                CornerRadius="24"
+                Padding="22"
+                CornerRadius="8"
                 Background="{ThemeResource HudBrush}"
-                BorderBrush="#33FFFFFF"
+                BorderBrush="#26FFFFFF"
                 BorderThickness="1">
                 <StackPanel Spacing="12" HorizontalAlignment="Center">
                     <TextBlock Text="连接中断" FontSize="18" FontWeight="SemiBold" Foreground="{ThemeResource TextMainBrush}" HorizontalAlignment="Center" />

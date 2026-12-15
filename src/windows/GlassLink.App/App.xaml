@@ -11,82 +11,58 @@
 
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
-                    <SolidColorBrush x:Key="TextMainBrush" Color="#F4F8FF" />
-                    <SolidColorBrush x:Key="TextDimBrush" Color="#9FB0C7" />
-                    <SolidColorBrush x:Key="TextFaintBrush" Color="#7385A0" />
-                    <SolidColorBrush x:Key="AccentBrush" Color="#64D2FF" />
-                    <SolidColorBrush x:Key="MintBrush" Color="#6BE3B8" />
-                    <SolidColorBrush x:Key="WarnBrush" Color="#FF8A8A" />
-                    <SolidColorBrush x:Key="CardBorderBrush" Color="#2EFFFFFF" />
-                    <SolidColorBrush x:Key="SubtleFillBrush" Color="#12FFFFFF" />
-                    <SolidColorBrush x:Key="SubtleBorderBrush" Color="#22FFFFFF" />
-                    <SolidColorBrush x:Key="FieldFillBrush" Color="#1AFFFFFF" />
-                    <SolidColorBrush x:Key="FieldBorderBrush" Color="#2EFFFFFF" />
-                    <SolidColorBrush x:Key="NavActiveBrush" Color="#1CFFFFFF" />
-                    <SolidColorBrush x:Key="NavHoverBrush" Color="#10FFFFFF" />
+                    <SolidColorBrush x:Key="TextMainBrush" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="TextDimBrush" Color="#C5FFFFFF" />
+                    <SolidColorBrush x:Key="TextFaintBrush" Color="#87FFFFFF" />
+                    <SolidColorBrush x:Key="AccentBrush" Color="#FF60CDFF" />
+                    <SolidColorBrush x:Key="MintBrush" Color="#FF6BE3B8" />
+                    <SolidColorBrush x:Key="WarnBrush" Color="#FFFF99A4" />
+                    <SolidColorBrush x:Key="CardBorderBrush" Color="#14FFFFFF" />
+                    <SolidColorBrush x:Key="SubtleFillBrush" Color="#0FFFFFFF" />
+                    <SolidColorBrush x:Key="SubtleBorderBrush" Color="#18FFFFFF" />
+                    <SolidColorBrush x:Key="FieldFillBrush" Color="#0FFFFFFF" />
+                    <SolidColorBrush x:Key="FieldBorderBrush" Color="#18FFFFFF" />
+                    <SolidColorBrush x:Key="NavActiveBrush" Color="#1AFFFFFF" />
+                    <SolidColorBrush x:Key="NavHoverBrush" Color="#0FFFFFFF" />
                     <SolidColorBrush x:Key="DividerBrush" Color="#1FFFFFFF" />
-                    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#FF04121C" />
+                    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#FF000000" />
+
+                    <SolidColorBrush x:Key="CardFillBrush" Color="#FF292929" />
 
                     <LinearGradientBrush x:Key="WindowFillBrush" StartPoint="0,0" EndPoint="1,1">
                         <GradientStop Color="#F205080F" Offset="0" />
                         <GradientStop Color="#F20B1622" Offset="0.55" />
                         <GradientStop Color="#F2120E22" Offset="1" />
                     </LinearGradientBrush>
-
-                    <LinearGradientBrush x:Key="GlassBorderBrush" StartPoint="0,0" EndPoint="1,1">
-                        <GradientStop Color="#66FFFFFF" Offset="0" />
-                        <GradientStop Color="#0FFFFFFF" Offset="1" />
-                    </LinearGradientBrush>
-
-                    <AcrylicBrush
-                        x:Key="GlassBrush"
-                        TintColor="#0E1826"
-                        TintOpacity="0.42"
-                        TintLuminosityOpacity="0.30"
-                        FallbackColor="#D90B1522" />
                 </ResourceDictionary>
 
                 <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="TextMainBrush" Color="#16212E" />
-                    <SolidColorBrush x:Key="TextDimBrush" Color="#5C6B7D" />
-                    <SolidColorBrush x:Key="TextFaintBrush" Color="#8593A5" />
-                    <SolidColorBrush x:Key="AccentBrush" Color="#1B7FC4" />
-                    <SolidColorBrush x:Key="MintBrush" Color="#149A72" />
-                    <SolidColorBrush x:Key="WarnBrush" Color="#D0453F" />
-                    <SolidColorBrush x:Key="CardBorderBrush" Color="#E3E8EF" />
-                    <SolidColorBrush x:Key="SubtleFillBrush" Color="#F3F5F9" />
-                    <SolidColorBrush x:Key="SubtleBorderBrush" Color="#E4E9F0" />
-                    <SolidColorBrush x:Key="FieldFillBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="FieldBorderBrush" Color="#DCE2EA" />
-                    <SolidColorBrush x:Key="NavActiveBrush" Color="#ECF1F7" />
-                    <SolidColorBrush x:Key="NavHoverBrush" Color="#F4F7FA" />
-                    <SolidColorBrush x:Key="DividerBrush" Color="#E8ECF2" />
-                    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#FF06131C" />
+                    <SolidColorBrush x:Key="TextMainBrush" Color="#FF1A1A1A" />
+                    <SolidColorBrush x:Key="TextDimBrush" Color="#FF616161" />
+                    <SolidColorBrush x:Key="TextFaintBrush" Color="#FF8A8A8A" />
+                    <SolidColorBrush x:Key="AccentBrush" Color="#FF005FB8" />
+                    <SolidColorBrush x:Key="MintBrush" Color="#FF0F7B5A" />
+                    <SolidColorBrush x:Key="WarnBrush" Color="#FFC42B1C" />
+                    <SolidColorBrush x:Key="CardBorderBrush" Color="#FFE5E5E5" />
+                    <SolidColorBrush x:Key="SubtleFillBrush" Color="#FFFAFAFA" />
+                    <SolidColorBrush x:Key="SubtleBorderBrush" Color="#FFE5E5E5" />
+                    <SolidColorBrush x:Key="FieldFillBrush" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="FieldBorderBrush" Color="#FFD6D6D6" />
+                    <SolidColorBrush x:Key="NavActiveBrush" Color="#FFEDEDED" />
+                    <SolidColorBrush x:Key="NavHoverBrush" Color="#FFF2F2F2" />
+                    <SolidColorBrush x:Key="DividerBrush" Color="#FFE0E0E0" />
+                    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#FFFFFFFF" />
+
+                    <SolidColorBrush x:Key="CardFillBrush" Color="#FFFFFFFF" />
 
                     <LinearGradientBrush x:Key="WindowFillBrush" StartPoint="0,0" EndPoint="1,1">
-                        <GradientStop Color="#FFF7F9FC" Offset="0" />
-                        <GradientStop Color="#FFF2F5FA" Offset="0.55" />
-                        <GradientStop Color="#FFEDF1F8" Offset="1" />
+                        <GradientStop Color="#FFF3F3F3" Offset="0" />
+                        <GradientStop Color="#FFF3F3F3" Offset="1" />
                     </LinearGradientBrush>
-
-                    <LinearGradientBrush x:Key="GlassBorderBrush" StartPoint="0,0" EndPoint="1,1">
-                        <GradientStop Color="#1A0B1522" Offset="0" />
-                        <GradientStop Color="#000B1522" Offset="1" />
-                    </LinearGradientBrush>
-
-                    <AcrylicBrush
-                        x:Key="GlassBrush"
-                        TintColor="#FFFFFF"
-                        TintOpacity="0.72"
-                        TintLuminosityOpacity="0.96"
-                        FallbackColor="#F7F9FC" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
-            <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#FF64D2FF" Offset="0" />
-                <GradientStop Color="#FFB49BFF" Offset="1" />
-            </LinearGradientBrush>
+            <SolidColorBrush x:Key="AccentGradientBrush" Color="{ThemeResource SystemAccentColor}" />
 
             <SolidColorBrush x:Key="HudBrush" Color="#E60B1522" />
 
@@ -115,10 +91,10 @@
             </Style>
 
             <Style x:Key="GlassCardStyle" TargetType="Border">
-                <Setter Property="Background" Value="{ThemeResource GlassBrush}" />
-                <Setter Property="BorderBrush" Value="{ThemeResource GlassBorderBrush}" />
+                <Setter Property="Background" Value="{ThemeResource CardFillBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardBorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="CornerRadius" Value="26" />
+                <Setter Property="CornerRadius" Value="8" />
                 <Setter Property="Padding" Value="20" />
             </Style>
 
@@ -127,16 +103,16 @@
                 <Setter Property="Foreground" Value="{ThemeResource TextMainBrush}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource SubtleBorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="CornerRadius" Value="12" />
-                <Setter Property="Padding" Value="16,9" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="Padding" Value="14,8" />
             </Style>
 
             <Style x:Key="PrimaryButtonStyle" TargetType="Button">
-                <Setter Property="Background" Value="{StaticResource AccentGradientBrush}" />
+                <Setter Property="Background" Value="{ThemeResource AccentGradientBrush}" />
                 <Setter Property="Foreground" Value="{ThemeResource PrimaryTextBrush}" />
                 <Setter Property="BorderThickness" Value="0" />
-                <Setter Property="CornerRadius" Value="12" />
-                <Setter Property="Padding" Value="18,10" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="Padding" Value="16,8" />
                 <Setter Property="FontWeight" Value="SemiBold" />
             </Style>
 
@@ -144,7 +120,7 @@
                 <Setter Property="Background" Value="Transparent" />
                 <Setter Property="Foreground" Value="{ThemeResource TextMainBrush}" />
                 <Setter Property="BorderThickness" Value="0" />
-                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="CornerRadius" Value="4" />
                 <Setter Property="Padding" Value="12,9" />
                 <Setter Property="HorizontalAlignment" Value="Stretch" />
                 <Setter Property="HorizontalContentAlignment" Value="Left" />
@@ -154,7 +130,7 @@
                 <Setter Property="Background" Value="{ThemeResource SubtleFillBrush}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource SubtleBorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="CornerRadius" Value="14" />
+                <Setter Property="CornerRadius" Value="4" />
                 <Setter Property="Padding" Value="12" />
             </Style>
         </ResourceDictionary>

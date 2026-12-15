@@ -90,17 +90,20 @@ public sealed partial class MainWindow : Window
         _light = string.Equals(theme, "light", StringComparison.OrdinalIgnoreCase);
         Root.RequestedTheme = _light ? ElementTheme.Light : ElementTheme.Dark;
 
-        _textMain = new SolidColorBrush(_light ? Color.FromArgb(255, 0x16, 0x21, 0x2E) : Color.FromArgb(255, 0xF4, 0xF8, 0xFF));
-        _textDim = new SolidColorBrush(_light ? Color.FromArgb(255, 0x5C, 0x6B, 0x7D) : Color.FromArgb(255, 0x9F, 0xB0, 0xC7));
-        _accent = new SolidColorBrush(_light ? Color.FromArgb(255, 0x1B, 0x7F, 0xC4) : Color.FromArgb(255, 0x64, 0xD2, 0xFF));
-        _subtleFill = new SolidColorBrush(_light ? Color.FromArgb(255, 0xF3, 0xF5, 0xF9) : Color.FromArgb(18, 0xFF, 0xFF, 0xFF));
-        _subtleBorder = new SolidColorBrush(_light ? Color.FromArgb(255, 0xE4, 0xE9, 0xF0) : Color.FromArgb(34, 0xFF, 0xFF, 0xFF));
-        _navActive = new SolidColorBrush(_light ? Color.FromArgb(255, 0xEC, 0xF1, 0xF7) : Color.FromArgb(28, 0xFF, 0xFF, 0xFF));
-        _primaryText = new SolidColorBrush(Color.FromArgb(255, 0x04, 0x12, 0x1C));
-        _accentGradient = (Brush)Application.Current.Resources["AccentGradientBrush"];
+        // Explicit palette: Application.Current.Resources resolves theme dictionaries
+        // against the system theme, not the element theme, so code-side brushes cannot
+        // come from there.
+        _textMain = new SolidColorBrush(_light ? Color.FromArgb(255, 0x1A, 0x1A, 0x1A) : Color.FromArgb(255, 0xFF, 0xFF, 0xFF));
+        _textDim = new SolidColorBrush(_light ? Color.FromArgb(255, 0x61, 0x61, 0x61) : Color.FromArgb(255, 0xC5, 0xC5, 0xC5));
+        _accent = new SolidColorBrush(_light ? Color.FromArgb(255, 0x00, 0x5F, 0xB8) : Color.FromArgb(255, 0x60, 0xCD, 0xFF));
+        _subtleFill = new SolidColorBrush(_light ? Color.FromArgb(255, 0xFA, 0xFA, 0xFA) : Color.FromArgb(20, 0xFF, 0xFF, 0xFF));
+        _subtleBorder = new SolidColorBrush(_light ? Color.FromArgb(255, 0xE5, 0xE5, 0xE5) : Color.FromArgb(26, 0xFF, 0xFF, 0xFF));
+        _navActive = new SolidColorBrush(_light ? Color.FromArgb(255, 0xED, 0xED, 0xED) : Color.FromArgb(30, 0xFF, 0xFF, 0xFF));
+        _primaryText = new SolidColorBrush(_light ? Color.FromArgb(255, 0xFF, 0xFF, 0xFF) : Color.FromArgb(255, 0x00, 0x00, 0x00));
+        _accentGradient = _accent;
 
-        ThemeLightButton.Background = _light ? _accentGradient : _subtleFill;
-        ThemeDarkButton.Background = _light ? _subtleFill : _accentGradient;
+        ThemeLightButton.Background = _light ? _accent : _subtleFill;
+        ThemeDarkButton.Background = _light ? _subtleFill : _accent;
         ThemeLightButton.Foreground = _light ? _primaryText : _textMain;
         ThemeDarkButton.Foreground = _light ? _textMain : _primaryText;
 
