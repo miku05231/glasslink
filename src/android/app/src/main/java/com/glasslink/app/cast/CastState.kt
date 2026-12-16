@@ -10,7 +10,6 @@ data class CastStatus(
     val clientConnected: Boolean = false,
     val ip: String = "",
     val port: Int = 45833,
-    val pin: String = "",
     val error: String? = null
 )
 

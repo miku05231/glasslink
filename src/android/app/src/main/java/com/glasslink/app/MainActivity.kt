@@ -8,7 +8,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,19 +22,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Computer
@@ -44,6 +40,7 @@ import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.ScreenShare
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -54,9 +51,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,58 +64,89 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.isSystemInDarkTheme
+import com.glasslink.app.net.DeviceIdentity
 import com.glasslink.app.net.DiscoveryClient
 import com.glasslink.app.net.HostInfo
 import com.glasslink.app.ui.SenderActivity
 import com.glasslink.app.ui.ViewerActivity
 import kotlinx.coroutines.launch
 
+private data class FluentColors(
+    val bg: Color,
+    val card: Color,
+    val border: Color,
+    val text: Color,
+    val dim: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val subtle: Color,
+    val mint: Color
+)
+
+private val DarkFluent = FluentColors(
+    bg = Color(0xFF202020),
+    card = Color(0xFF292929),
+    border = Color(0xFF3D3D3D),
+    text = Color(0xFFFFFFFF),
+    dim = Color(0xFFC5C5C5),
+    accent = Color(0xFF60CDFF),
+    onAccent = Color(0xFF000000),
+    subtle = Color(0xFF333333),
+    mint = Color(0xFF6BE3B8)
+)
+
+private val LightFluent = FluentColors(
+    bg = Color(0xFFF3F3F3),
+    card = Color(0xFFFFFFFF),
+    border = Color(0xFFE5E5E5),
+    text = Color(0xFF1A1A1A),
+    dim = Color(0xFF616161),
+    accent = Color(0xFF005FB8),
+    onAccent = Color(0xFFFFFFFF),
+    subtle = Color(0xFFFAFAFA),
+    mint = Color(0xFF0F7B5A)
+)
+
+private val LocalFluent = compositionLocalOf { DarkFluent }
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DeviceIdentity.load(applicationContext)
         enableEdgeToEdge()
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Aurora)) {
-                GlassLinkApp()
+            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF60CDFF))) {
+                val colors = if (isSystemInDarkTheme()) DarkFluent else LightFluent
+                CompositionLocalProvider(LocalFluent provides colors) {
+                    GlassLinkApp()
+                }
             }
         }
     }
 }
 
-private val Ink = Color(0xFF05080F)
-private val Ink2 = Color(0xFF0B1622)
-private val Aurora = Color(0xFF64D2FF)
-private val Violet = Color(0xFFB49BFF)
-private val Mint = Color(0xFF6BE3B8)
-private val TextMain = Color(0xFFF4F8FF)
-private val TextDim = Color(0xFF9FB0C7)
-private val GlassStroke = Color(0x66FFFFFF)
-
 @Composable
 private fun GlassLinkApp() {
+    val c = LocalFluent.current
     var role by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val discovery = remember { DiscoveryClient() }
     val hosts by discovery.hosts.collectAsState()
-    var pendingHost by remember { mutableStateOf<HostInfo?>(null) }
-    var pinInput by remember { mutableStateOf("") }
     var manualOpen by remember { mutableStateOf(false) }
     var manualAddress by remember { mutableStateOf("") }
-    var manualPin by remember { mutableStateOf("") }
+    var manualPort by remember { mutableStateOf("45833") }
     var tab by remember { mutableIntStateOf(0) }
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -128,15 +158,19 @@ private fun GlassLinkApp() {
 
     val freshHosts = hosts.filter { System.currentTimeMillis() - it.lastSeen < 15000 }
 
-    fun launchViewer(hostAddress: String, port: Int, name: String, pin: String) {
+    fun launchViewer(host: HostInfo) {
         (context as? Activity)?.startActivity(
-            ViewerActivity.intent(context, hostAddress, port, pin, name)
+            ViewerActivity.intent(context, host.address, host.port, host.name)
         )
     }
 
-    Box(Modifier.fillMaxSize()) {
-        AuroraBackground()
+    fun openManual() {
+        manualAddress = freshHosts.firstOrNull()?.address.orEmpty()
+        manualPort = "45833"
+        manualOpen = true
+    }
 
+    Box(Modifier.fillMaxSize().background(c.bg)) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -146,9 +180,9 @@ private fun GlassLinkApp() {
         ) {
             Spacer(Modifier.height(14.dp))
             Header()
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(20.dp))
             RoleSwitch(role) { role = it }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             HeroCard(
                 role = role,
                 onPrimary = {
@@ -157,23 +191,20 @@ private fun GlassLinkApp() {
                             android.content.Intent(context, SenderActivity::class.java)
                         )
                     } else if (freshHosts.isNotEmpty()) {
-                        pendingHost = freshHosts.first()
-                        pinInput = ""
+                        launchViewer(freshHosts.first())
                     } else {
-                        manualAddress = ""
-                        manualPin = ""
-                        manualOpen = true
+                        openManual()
                     }
                 },
-                onManual = {
-                    manualAddress = freshHosts.firstOrNull()?.address.orEmpty()
-                    manualPin = ""
-                    manualOpen = true
-                }
+                onManual = { openManual() }
             )
             Spacer(Modifier.height(14.dp))
-            ShortcutRow()
-            Spacer(Modifier.height(24.dp))
+            ShortcutRow(onMirror = { role = 1; scope.launch { scrollState.animateScrollTo(0) } }, onCast = {
+                (context as? Activity)?.startActivity(
+                    android.content.Intent(context, SenderActivity::class.java)
+                )
+            })
+            Spacer(Modifier.height(22.dp))
             SectionTitle("附近的设备", "自动发现 · 同一局域网")
             Spacer(Modifier.height(10.dp))
             if (freshHosts.isEmpty()) {
@@ -181,19 +212,25 @@ private fun GlassLinkApp() {
                 Spacer(Modifier.height(10.dp))
             }
             freshHosts.forEach { host ->
-                DeviceRow(host.name, "${host.address} · Windows 主机", Icons.Rounded.Computer, true) {
-                    pendingHost = host
-                    pinInput = ""
-                }
-                Spacer(Modifier.height(10.dp))
+                val isPhone = host.deviceType.equals(DeviceIdentity.TYPE_PHONE, ignoreCase = true)
+                DeviceRow(
+                    name = host.name,
+                    subtitle = listOf(host.address, host.deviceId, if (isPhone) "手机" else "电脑")
+                        .filter { it.isNotBlank() }
+                        .joinToString(" · "),
+                    icon = if (isPhone) Icons.Rounded.PhoneAndroid else Icons.Rounded.Computer,
+                    online = true
+                ) { launchViewer(host) }
+                Spacer(Modifier.height(8.dp))
             }
-            DeviceRow("手动连接", "输入 IP 与配对码", Icons.Rounded.Add, true) {
-                manualAddress = freshHosts.firstOrNull()?.address.orEmpty()
-                manualPin = ""
-                manualOpen = true
-            }
-            Spacer(Modifier.height(10.dp))
-            DeviceRow("vivo X200 Pro mini", "本机 · Android 15", Icons.Rounded.PhoneAndroid, false)
+            DeviceRow("手动连接", "输入电脑 IP 与端口", Icons.Rounded.Add, true) { openManual() }
+            Spacer(Modifier.height(8.dp))
+            DeviceRow(
+                "本机设备",
+                "${android.os.Build.MODEL} · ${DeviceIdentity.id}",
+                Icons.Rounded.PhoneAndroid,
+                false
+            )
             Spacer(Modifier.height(18.dp))
             SectionTitle("显示与画质", "H.264 · 硬件编码")
             Spacer(Modifier.height(10.dp))
@@ -207,11 +244,7 @@ private fun GlassLinkApp() {
                 tab = index
                 when (index) {
                     0 -> scope.launch { scrollState.animateScrollTo(0) }
-                    1 -> {
-                        manualAddress = freshHosts.firstOrNull()?.address.orEmpty()
-                        manualPin = ""
-                        manualOpen = true
-                    }
+                    1 -> openManual()
                     2 -> scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }
                 }
             },
@@ -222,28 +255,17 @@ private fun GlassLinkApp() {
         )
     }
 
-    pendingHost?.let { host ->
-        PinDialog(
-            hostName = host.name,
-            pin = pinInput,
-            onPinChange = { pinInput = it.filter(Char::isDigit).take(6) },
-            onDismiss = { pendingHost = null },
-            onConfirm = {
-                launchViewer(host.address, host.port, host.name, pinInput)
-                pendingHost = null
-            }
-        )
-    }
-
     if (manualOpen) {
         ManualDialog(
             address = manualAddress,
-            pin = manualPin,
+            port = manualPort,
             onAddressChange = { manualAddress = it },
-            onPinChange = { manualPin = it.filter(Char::isDigit).take(6) },
+            onPortChange = { manualPort = it.filter(Char::isDigit).take(5) },
             onDismiss = { manualOpen = false },
             onConfirm = {
-                launchViewer(manualAddress.trim(), 45833, manualAddress.trim(), manualPin)
+                val port = manualPort.toIntOrNull()?.takeIf { it in 1025..65535 } ?: 45833
+                val address = manualAddress.trim()
+                launchViewer(HostInfo(address, address, port, System.currentTimeMillis()))
                 manualOpen = false
             }
         )
@@ -251,98 +273,26 @@ private fun GlassLinkApp() {
 }
 
 @Composable
-private fun AuroraBackground() {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    0f to Color(0xFF060A12),
-                    0.45f to Ink2,
-                    1f to Color(0xFF120E22)
-                )
-            )
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Aurora.copy(alpha = 0.34f), Color.Transparent),
-                    center = Offset(size.width * 0.12f, size.height * 0.05f),
-                    radius = size.width * 0.7f
-                ),
-                radius = size.width * 0.7f,
-                center = Offset(size.width * 0.12f, size.height * 0.05f)
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Violet.copy(alpha = 0.28f), Color.Transparent),
-                    center = Offset(size.width * 0.9f, size.height * 0.32f),
-                    radius = size.width * 0.75f
-                ),
-                radius = size.width * 0.75f,
-                center = Offset(size.width * 0.9f, size.height * 0.32f)
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Mint.copy(alpha = 0.14f), Color.Transparent),
-                    center = Offset(size.width * 0.2f, size.height * 0.85f),
-                    radius = size.width * 0.8f
-                ),
-                radius = size.width * 0.8f,
-                center = Offset(size.width * 0.2f, size.height * 0.85f)
-            )
-        }
-        Box(
-            Modifier
-                .size(220.dp)
-                .offset(x = 240.dp, y = 40.dp)
-                .blur(70.dp)
-                .background(Aurora.copy(alpha = 0.18f), CircleShape)
-        )
-    }
-}
-
-@Composable
 private fun Header() {
+    val c = LocalFluent.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
-                .size(44.dp)
-                .shadow(18.dp, CircleShape)
-                .clip(CircleShape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(Aurora.copy(alpha = 0.95f), Violet.copy(alpha = 0.9f))
-                    )
-                ),
+                .size(40.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(c.accent),
             contentAlignment = Alignment.Center
         ) {
-            Box(
-                Modifier
-                    .size(18.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.92f))
-            )
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+            androidx.compose.foundation.Image(
+                painter = painterResource(R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                modifier = Modifier.size(40.dp)
             )
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(
-                "GlassLink",
-                color = TextMain,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.2.sp
-            )
-            Text(
-                "局域网 · 无云 · 低延迟",
-                color = TextDim,
-                fontSize = 12.sp
-            )
+            Text("GlassLink", color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text("局域网 · 无云 · 低延迟", color = c.dim, fontSize = 12.sp)
         }
         StatusPill()
     }
@@ -350,34 +300,31 @@ private fun Header() {
 
 @Composable
 private fun StatusPill() {
+    val c = LocalFluent.current
     Row(
         Modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color.White.copy(alpha = 0.08f))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(50))
-            .padding(horizontal = 11.dp, vertical = 7.dp),
+            .clip(RoundedCornerShape(4.dp))
+            .background(c.subtle)
+            .border(1.dp, c.border, RoundedCornerShape(4.dp))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(Mint)
-        )
-        Spacer(Modifier.width(7.dp))
-        Text("就绪", color = TextMain.copy(alpha = 0.9f), fontSize = 12.sp)
+        Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(c.mint))
+        Spacer(Modifier.width(6.dp))
+        Text("就绪", color = c.dim, fontSize = 12.sp)
     }
 }
 
 @Composable
 private fun RoleSwitch(selected: Int, onSelect: (Int) -> Unit) {
+    val c = LocalFluent.current
     val options = listOf("扩展屏", "镜像", "投屏")
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.White.copy(alpha = 0.055f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(8.dp))
+            .background(c.card)
+            .border(1.dp, c.border, RoundedCornerShape(8.dp))
             .padding(4.dp)
     ) {
         options.forEachIndexed { index, label ->
@@ -385,23 +332,15 @@ private fun RoleSwitch(selected: Int, onSelect: (Int) -> Unit) {
             Box(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        if (active) {
-                            Brush.verticalGradient(
-                                listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.10f))
-                            )
-                        } else {
-                            Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
-                        }
-                    )
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (active) c.accent else Color.Transparent)
                     .clickable { onSelect(index) }
-                    .padding(vertical = 11.dp),
+                    .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     label,
-                    color = if (active) TextMain else TextDim,
+                    color = if (active) c.onAccent else c.dim,
                     fontSize = 14.sp,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
                 )
@@ -412,14 +351,15 @@ private fun RoleSwitch(selected: Int, onSelect: (Int) -> Unit) {
 
 @Composable
 private fun HeroCard(role: Int, onPrimary: () -> Unit, onManual: () -> Unit) {
-    GlassCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(22.dp)) {
+    val c = LocalFluent.current
+    FluentCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Aurora.copy(alpha = 0.16f)),
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(c.subtle),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -429,8 +369,8 @@ private fun HeroCard(role: Int, onPrimary: () -> Unit, onManual: () -> Unit) {
                             else -> Icons.Rounded.PlayArrow
                         },
                         contentDescription = null,
-                        tint = Aurora,
-                        modifier = Modifier.size(22.dp)
+                        tint = c.accent,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
                 Spacer(Modifier.width(12.dp))
@@ -438,26 +378,26 @@ private fun HeroCard(role: Int, onPrimary: () -> Unit, onManual: () -> Unit) {
                     Text(
                         when (role) {
                             0 -> "把手机变成电脑副屏"
-                            1 -> "把这台手机变成观景窗"
+                            1 -> "观看电脑桌面"
                             else -> "把手机画面投到电脑"
                         },
-                        color = TextMain,
-                        fontSize = 18.sp,
+                        color = c.text,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         when (role) {
                             0 -> "电脑新增一块虚拟显示器，在系统显示设置里自由排列"
                             1 -> "实时观看电脑桌面，支持触摸操作"
-                            else -> "手机屏幕实时镜像到 Windows 玻璃窗口"
+                            else -> "手机屏幕实时镜像到 Windows 窗口"
                         },
-                        color = TextDim,
+                        color = c.dim,
                         fontSize = 12.sp,
                         lineHeight = 17.sp
                     )
                 }
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(18.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PrimaryButton(
                     label = when (role) {
@@ -479,84 +419,79 @@ private fun HeroCard(role: Int, onPrimary: () -> Unit, onManual: () -> Unit) {
 
 @Composable
 private fun MiniStats() {
+    val c = LocalFluent.current
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.Black.copy(alpha = 0.18f))
+            .clip(RoundedCornerShape(8.dp))
+            .background(c.subtle)
             .padding(horizontal = 14.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Stat("虚拟屏", "1 个")
         Stat("编码", "NVENC")
-        Stat("目标延迟", "< 60 ms")
+        Stat("延迟", "< 60 ms")
         Stat("安全", "TLS 1.3")
     }
 }
 
 @Composable
 private fun Stat(label: String, value: String) {
+    val c = LocalFluent.current
     Column {
-        Text(label, color = TextDim.copy(alpha = 0.8f), fontSize = 10.sp)
+        Text(label, color = c.dim, fontSize = 10.sp)
         Spacer(Modifier.height(3.dp))
-        Text(value, color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Text(value, color = c.text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
 
 @Composable
-private fun ShortcutRow() {
+private fun ShortcutRow(onMirror: () -> Unit, onCast: () -> Unit) {
     Row(Modifier.fillMaxWidth()) {
-        ShortcutCard(
-            icon = Icons.Rounded.Cast,
-            title = "镜像电脑",
-            subtitle = "电脑 → 手机",
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(Modifier.width(12.dp))
-        ShortcutCard(
-            icon = Icons.Rounded.ScreenShare,
-            title = "手机投屏",
-            subtitle = "手机 → 电脑",
-            modifier = Modifier.weight(1f)
-        )
+        ShortcutCard(Icons.Rounded.Cast, "镜像电脑", "电脑 → 手机", Modifier.weight(1f), onMirror)
+        Spacer(Modifier.width(10.dp))
+        ShortcutCard(Icons.Rounded.ScreenShare, "手机投屏", "手机 → 电脑", Modifier.weight(1f), onCast)
     }
 }
 
 @Composable
-private fun ShortcutCard(icon: ImageVector, title: String, subtitle: String, modifier: Modifier) {
-    GlassCard(modifier, radius = 22.dp) {
+private fun ShortcutCard(icon: ImageVector, title: String, subtitle: String, modifier: Modifier, onClick: () -> Unit) {
+    val c = LocalFluent.current
+    FluentCard(modifier.clickable(onClick = onClick)) {
         Column(Modifier.padding(16.dp)) {
-            Icon(icon, contentDescription = null, tint = Aurora, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.height(14.dp))
-            Text(title, color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = TextDim, fontSize = 11.sp)
+            Icon(icon, contentDescription = null, tint = c.accent, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.height(12.dp))
+            Text(title, color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = c.dim, fontSize = 11.sp)
         }
     }
 }
 
 @Composable
 private fun SectionTitle(title: String, caption: String) {
+    val c = LocalFluent.current
     Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth()) {
-        Text(title, color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(title, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.width(8.dp))
-        Text(caption, color = TextDim.copy(alpha = 0.8f), fontSize = 11.sp)
+        Text(caption, color = c.dim, fontSize = 11.sp)
         Spacer(Modifier.weight(1f))
-        Icon(Icons.Rounded.Wifi, contentDescription = null, tint = TextDim, modifier = Modifier.size(15.dp))
+        Icon(Icons.Rounded.Wifi, contentDescription = null, tint = c.dim, modifier = Modifier.size(15.dp))
     }
 }
 
 @Composable
 private fun SearchCard() {
-    GlassCard(Modifier.fillMaxWidth(), radius = 22.dp) {
+    val c = LocalFluent.current
+    FluentCard(Modifier.fillMaxWidth()) {
         Row(
             Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CircularProgressIndicator(color = Aurora, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+            CircularProgressIndicator(color = c.accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(12.dp))
             Column {
-                Text("正在搜索局域网主机…", color = TextMain, fontSize = 13.sp)
-                Text("请在电脑上打开 GlassLink 并开启副屏", color = TextDim, fontSize = 11.sp)
+                Text("正在搜索局域网主机…", color = c.text, fontSize = 13.sp)
+                Text("请在电脑上打开 GlassLink 并开启共享或远程控制", color = c.dim, fontSize = 11.sp)
             }
         }
     }
@@ -564,44 +499,45 @@ private fun SearchCard() {
 
 @Composable
 private fun DeviceRow(name: String, subtitle: String, icon: ImageVector, online: Boolean, onClick: () -> Unit = {}) {
-    GlassCard(Modifier.fillMaxWidth(), radius = 22.dp) {
+    val c = LocalFluent.current
+    FluentCard(Modifier.fillMaxWidth()) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(Color.White.copy(alpha = 0.07f)),
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(c.subtle),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = null, tint = if (online) Aurora else TextDim, modifier = Modifier.size(20.dp))
+                Icon(icon, contentDescription = null, tint = if (online) c.accent else c.dim, modifier = Modifier.size(19.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(name, color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                Text(if (online) subtitle else "本机设备", color = TextDim, fontSize = 11.sp)
+                Text(name, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(subtitle, color = c.dim, fontSize = 11.sp)
             }
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(if (online) Aurora.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.06f))
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(if (online) c.subtle else Color.Transparent)
+                    .border(1.dp, if (online) c.border else Color.Transparent, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     if (online) "连接" else "本机",
-                    color = if (online) Aurora else TextDim,
+                    color = if (online) c.text else c.dim,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
                 )
                 if (online) {
-                    Spacer(Modifier.width(2.dp))
-                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Aurora, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = c.dim, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -610,12 +546,13 @@ private fun DeviceRow(name: String, subtitle: String, icon: ImageVector, online:
 
 @Composable
 private fun QualityCard() {
-    GlassCard(Modifier.fillMaxWidth(), radius = 22.dp) {
+    val c = LocalFluent.current
+    FluentCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Mint, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = c.mint, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("硬件编码可用 · NVIDIA NVENC", color = TextMain, fontSize = 13.sp)
+                Text("硬件编码可用 · NVIDIA NVENC", color = c.text, fontSize = 13.sp)
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -629,14 +566,15 @@ private fun QualityCard() {
 
 @Composable
 private fun Chip(text: String) {
+    val c = LocalFluent.current
     Box(
         Modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color.White.copy(alpha = 0.07f))
-            .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(50))
-            .padding(horizontal = 11.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(c.subtle)
+            .border(1.dp, c.border, RoundedCornerShape(4.dp))
+            .padding(horizontal = 10.dp, vertical = 5.dp)
     ) {
-        Text(text, color = TextDim, fontSize = 11.sp)
+        Text(text, color = c.dim, fontSize = 11.sp)
     }
 }
 
@@ -646,15 +584,16 @@ private fun BottomBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val c = LocalFluent.current
     val interaction = remember { MutableInteractionSource() }
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
-            .background(Color(0xCC0C1420))
-            .border(1.dp, GlassStroke.copy(alpha = 0.20f), RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(10.dp))
+            .background(c.card)
+            .border(1.dp, c.border, RoundedCornerShape(10.dp))
             .clickable(interactionSource = interaction, indication = null) { }
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = 6.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -666,17 +605,18 @@ private fun BottomBar(
 
 @Composable
 private fun NavItem(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
+    val c = LocalFluent.current
     Column(
         Modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (active) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (active) c.subtle else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 8.dp),
+            .padding(horizontal = 22.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, contentDescription = label, tint = if (active) Aurora else TextDim, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.height(3.dp))
-        Text(label, color = if (active) TextMain else TextDim, fontSize = 10.sp, textAlign = TextAlign.Center)
+        Icon(icon, contentDescription = label, tint = if (active) c.accent else c.dim, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.height(2.dp))
+        Text(label, color = if (active) c.text else c.dim, fontSize = 10.sp, textAlign = TextAlign.Center)
     }
 }
 
@@ -687,6 +627,7 @@ private fun PrimaryButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val c = LocalFluent.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -697,116 +638,65 @@ private fun PrimaryButton(
     Row(
         modifier
             .scale(scale)
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(Aurora.copy(alpha = 0.95f), Color(0xFF4FA8FF).copy(alpha = 0.92f))
-                )
-            )
+            .clip(RoundedCornerShape(4.dp))
+            .background(c.accent)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(vertical = 13.dp),
+            .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = Color(0xFF04121C), modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = null, tint = c.onAccent, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(7.dp))
-        Text(label, color = Color(0xFF04121C), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = c.onAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
 private fun GhostButton(label: String, onClick: () -> Unit) {
+    val c = LocalFluent.current
     Box(
         Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.07f))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(4.dp))
+            .background(c.subtle)
+            .border(1.dp, c.border, RoundedCornerShape(4.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 15.dp, vertical = 13.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
-        Text(label, color = TextMain.copy(alpha = 0.92f), fontSize = 13.sp)
+        Text(label, color = c.text, fontSize = 13.sp)
     }
 }
 
 @Composable
-private fun GlassCard(
+private fun FluentCard(
     modifier: Modifier = Modifier,
-    radius: androidx.compose.ui.unit.Dp = 26.dp,
     content: @Composable () -> Unit
 ) {
-    val shape = RoundedCornerShape(radius)
+    val c = LocalFluent.current
+    val shape = RoundedCornerShape(8.dp)
     Box(
         modifier
-            .shadow(26.dp, shape, ambientColor = Color.Black.copy(alpha = 0.55f), spotColor = Color.Black.copy(alpha = 0.55f))
             .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.13f), Color.White.copy(alpha = 0.045f))
-                )
-            )
-            .border(
-                1.dp,
-                Brush.linearGradient(
-                    listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.06f))
-                ),
-                shape
-            )
+            .background(c.card)
+            .border(1.dp, c.border, shape)
     ) {
         content()
     }
 }
 
 @Composable
-private fun PinDialog(
-    hostName: String,
-    pin: String,
-    onPinChange: (String) -> Unit,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Color(0xFF0E1826),
-        title = { Text("连接 $hostName", color = TextMain, fontSize = 17.sp) },
-        text = {
-            Column {
-                Text("在电脑上查看 6 位配对码并输入：", color = TextDim, fontSize = 12.sp)
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = pin,
-                    onValueChange = onPinChange,
-                    singleLine = true,
-                    label = { Text("配对码") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm, enabled = pin.length >= 4) {
-                Text("连接", color = Aurora)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("取消", color = TextDim)
-            }
-        }
-    )
-}
-
-@Composable
 private fun ManualDialog(
     address: String,
-    pin: String,
+    port: String,
     onAddressChange: (String) -> Unit,
-    onPinChange: (String) -> Unit,
+    onPortChange: (String) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
+    val c = LocalFluent.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF0E1826),
-        title = { Text("手动连接", color = TextMain, fontSize = 17.sp) },
+        containerColor = c.card,
+        title = { Text("手动连接", color = c.text, fontSize = 17.sp) },
         text = {
             Column {
                 OutlinedTextField(
@@ -817,24 +707,24 @@ private fun ManualDialog(
                 )
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
-                    value = pin,
-                    onValueChange = onPinChange,
+                    value = port,
+                    onValueChange = onPortChange,
                     singleLine = true,
-                    label = { Text("配对码") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+                    label = { Text("端口（默认 45833）") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
                 Spacer(Modifier.height(8.dp))
-                Text("端口固定为 45833", color = TextDim, fontSize = 10.sp)
+                Text("不需要配对码，直接按 IP 连接", color = c.dim, fontSize = 10.sp)
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm, enabled = address.isNotBlank() && pin.length >= 4) {
-                Text("连接", color = Aurora)
+            TextButton(onClick = onConfirm, enabled = address.isNotBlank()) {
+                Text("连接", color = c.accent)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消", color = TextDim)
+                Text("取消", color = c.dim)
             }
         }
     )

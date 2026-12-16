@@ -13,7 +13,9 @@ data class HostInfo(
     val name: String,
     val address: String,
     val port: Int,
-    val lastSeen: Long
+    val lastSeen: Long,
+    val deviceId: String = "",
+    val deviceType: String = "pc"
 )
 
 class DiscoveryClient {
@@ -63,9 +65,14 @@ class DiscoveryClient {
                 val port = json.optInt("port", 45833)
                 if (name.isBlank()) continue
                 val address = packet.address?.hostAddress ?: continue
-                val host = HostInfo(name, address, port, System.currentTimeMillis())
+                val deviceId = json.optString("deviceId")
+                val deviceType = json.optString("deviceType", "pc").ifBlank { "pc" }
+                val host = HostInfo(name, address, port, System.currentTimeMillis(), deviceId, deviceType)
                 val updated = _hosts.value
-                    .filterNot { it.address == address && it.port == port }
+                    .filterNot {
+                        if (deviceId.isNotBlank() && it.deviceId.isNotBlank()) it.deviceId == deviceId
+                        else it.address == address && it.port == port
+                    }
                     .plus(host)
                     .sortedBy { it.name }
                 _hosts.value = updated

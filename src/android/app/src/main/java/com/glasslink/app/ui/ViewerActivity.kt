@@ -94,25 +94,22 @@ class ViewerActivity : ComponentActivity() {
 
         val host = intent.getStringExtra(EXTRA_HOST).orEmpty()
         val port = intent.getIntExtra(EXTRA_PORT, 45833)
-        val pin = intent.getStringExtra(EXTRA_PIN).orEmpty()
         val name = intent.getStringExtra(EXTRA_NAME).orEmpty()
 
         setContent {
-            ViewerScreen(host, port, pin, name) { finish() }
+            ViewerScreen(host, port, name) { finish() }
         }
     }
 
     companion object {
         const val EXTRA_HOST = "host"
         const val EXTRA_PORT = "port"
-        const val EXTRA_PIN = "pin"
         const val EXTRA_NAME = "name"
 
-        fun intent(activity: Activity, host: String, port: Int, pin: String, name: String): Intent =
+        fun intent(activity: Activity, host: String, port: Int, name: String): Intent =
             Intent(activity, ViewerActivity::class.java).apply {
                 putExtra(EXTRA_HOST, host)
                 putExtra(EXTRA_PORT, port)
-                putExtra(EXTRA_PIN, pin)
                 putExtra(EXTRA_NAME, name)
             }
     }
@@ -124,7 +121,7 @@ private val TextMain = Color(0xFFF4F8FF)
 private val TextDim = Color(0xFF9FB0C7)
 
 @Composable
-private fun ViewerScreen(host: String, port: Int, pin: String, name: String, onExit: () -> Unit) {
+private fun ViewerScreen(host: String, port: Int, name: String, onExit: () -> Unit) {
     var status by remember { mutableStateOf("正在连接 $host…") }
     var connected by remember { mutableStateOf(false) }
     var fps by remember { mutableStateOf(0.0) }

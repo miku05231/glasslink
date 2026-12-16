@@ -21,6 +21,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.Surface
 import com.glasslink.app.R
+import com.glasslink.app.net.DeviceIdentity
 import com.glasslink.app.net.Proto
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -28,7 +29,11 @@ import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.OutputStream
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.nio.ByteBuffer
 import java.security.KeyStore
@@ -78,6 +83,7 @@ class ScreenCastService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        DeviceIdentity.load(applicationContext)
         when (intent?.action) {
             ACTION_START -> {
                 val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
@@ -87,8 +93,7 @@ class ScreenCastService : Service() {
                     @Suppress("DEPRECATION")
                     intent.getParcelableExtra(EXTRA_DATA)
                 }
-                val pin = intent.getStringExtra(EXTRA_PIN).orEmpty()
-                startCast(resultCode, data, pin)
+                startCast(resultCode, data)
             }
 
             ACTION_STOP -> stopCast()
@@ -102,13 +107,13 @@ class ScreenCastService : Service() {
         super.onDestroy()
     }
 
-    private fun startCast(resultCode: Int, data: Intent?, pin: String) {
+    private fun startCast(resultCode: Int, data: Intent?) {
         if (!running.compareAndSet(false, true)) {
             return
         }
 
         val ip = wifiIp()
-        val notification = buildNotification(pin, ip)
+        val notification = buildNotification(ip)
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
         } else {
@@ -143,16 +148,16 @@ class ScreenCastService : Service() {
                     clientConnected = false,
                     ip = ip,
                     port = PORT,
-                    pin = pin,
                     error = null
                 )
             }
-            Log.i("GlassLinkCast", "PIN=$pin IP=$ip PORT=$PORT size=${width}x$height")
+            Log.i("GlassLinkCast", "deviceId=${DeviceIdentity.id} IP=$ip PORT=$PORT size=${width}x$height")
 
-            Thread({ serverLoop(pin) }, "GlassLinkCastServer").apply {
+            Thread({ serverLoop() }, "GlassLinkCastServer").apply {
                 isDaemon = true
                 start()
             }
+            startAnnounce()
         } catch (t: Throwable) {
             Log.e("GlassLinkCast", "start failed", t)
             CastState.update { it.copy(error = t.message, running = false) }
@@ -294,7 +299,7 @@ class ScreenCastService : Service() {
         }
     }
 
-    private fun serverLoop(pin: String) {
+    private fun serverLoop() {
         val socketServer = try {
             createServer()
         } catch (t: Throwable) {
@@ -313,7 +318,7 @@ class ScreenCastService : Service() {
             }
 
             try {
-                handleClient(socket, pin)
+                handleClient(socket)
             } catch (t: Throwable) {
                 Log.e("GlassLinkCast", "client failed", t)
                 CastState.update {
@@ -332,7 +337,7 @@ class ScreenCastService : Service() {
         }
     }
 
-    private fun handleClient(socket: SSLSocket, pin: String) {
+    private fun handleClient(socket: SSLSocket) {
         socket.soTimeout = 10_000
         socket.startHandshake()
         socket.soTimeout = 0
@@ -427,6 +432,7 @@ class ScreenCastService : Service() {
         }
 
         Log.i("GlassLinkCast", "stopping cast")
+        stopAnnounce()
         try {
             server?.close()
         } catch (_: Throwable) {
@@ -483,7 +489,90 @@ class ScreenCastService : Service() {
         stopSelf()
     }
 
-    private fun buildNotification(pin: String, ip: String): Notification {
+    @Volatile
+    private var announceRunning = false
+    private var announceSocket: DatagramSocket? = null
+    private var announceThread: Thread? = null
+
+    private fun startAnnounce() {
+        if (announceRunning) return
+        announceRunning = true
+        try {
+            val udp = DatagramSocket(null)
+            udp.reuseAddress = true
+            udp.broadcast = true
+            udp.bind(InetSocketAddress(45832))
+            announceSocket = udp
+        } catch (t: Throwable) {
+            Log.w("GlassLinkCast", "announce socket failed: ${t.message}")
+            announceRunning = false
+            return
+        }
+
+        announceThread = Thread({
+            val udp = announceSocket ?: return@Thread
+            val model = (android.os.Build.MODEL ?: "Android 手机").ifBlank { "Android 手机" }
+            val announce = JSONObject()
+                .put("magic", "GLS1D")
+                .put("name", model)
+                .put("port", PORT)
+                .put("role", "phone")
+                .put("secure", true)
+                .put("deviceId", DeviceIdentity.id)
+                .put("deviceType", DeviceIdentity.TYPE_PHONE)
+                .toString()
+                .toByteArray(Charsets.UTF_8)
+            val buffer = ByteArray(2048)
+            var lastBroadcast = 0L
+            while (announceRunning) {
+                try {
+                    udp.soTimeout = 500
+                    val packet = DatagramPacket(buffer, buffer.size)
+                    udp.receive(packet)
+                    val text = String(packet.data, 0, packet.length, Charsets.UTF_8)
+                    if (text.contains("GLS1P")) {
+                        udp.send(
+                            DatagramPacket(
+                                announce, announce.size,
+                                packet.address, packet.port
+                            )
+                        )
+                    }
+                } catch (_: java.net.SocketTimeoutException) {
+                } catch (_: Throwable) {
+                }
+                val now = System.currentTimeMillis()
+                if (now - lastBroadcast > 2000) {
+                    lastBroadcast = now
+                    try {
+                        udp.send(
+                            DatagramPacket(
+                                announce, announce.size,
+                                InetAddress.getByName("255.255.255.255"), 45832
+                            )
+                        )
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+        }, "GlassLinkCastAnnounce").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    private fun stopAnnounce() {
+        announceRunning = false
+        try {
+            announceSocket?.close()
+        } catch (_: Throwable) {
+        }
+        announceSocket = null
+        announceThread?.join(500)
+        announceThread = null
+    }
+
+    private fun buildNotification(ip: String): Notification {
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
@@ -493,7 +582,7 @@ class ScreenCastService : Service() {
 
         return Notification.Builder(this, CHANNEL)
             .setContentTitle("GlassLink 正在投屏")
-            .setContentText("配对码 $pin · ${ip.ifBlank { "未连接 Wi-Fi" }}:$PORT")
+            .setContentText("${ip.ifBlank { "未连接 Wi-Fi" }}:$PORT · ${DeviceIdentity.id}")
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setOngoing(true)
             .build()
@@ -530,7 +619,6 @@ class ScreenCastService : Service() {
         const val ACTION_STOP = "com.glasslink.app.cast.STOP"
         const val EXTRA_RESULT_CODE = "resultCode"
         const val EXTRA_DATA = "resultData"
-        const val EXTRA_PIN = "pin"
         const val PORT = 45833
         private const val CHANNEL = "glasslink_cast"
         private const val KEYSTORE_PASSWORD = "glasslink"
