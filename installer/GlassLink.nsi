@@ -8,7 +8,7 @@
 !define ROOT ".."
 !endif
 !ifndef APP_VERSION
-!define APP_VERSION "0.1.2"
+!define APP_VERSION "0.1.3"
 !endif
 
 !define APP_NAME "GlassLink"
