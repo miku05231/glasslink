@@ -23,6 +23,9 @@ import android.view.Surface
 import com.glasslink.app.R
 import com.glasslink.app.net.DeviceIdentity
 import com.glasslink.app.net.Proto
+import com.glasslink.app.net.acquireLanMulticastLock
+import com.glasslink.app.net.lanBroadcastTargets
+import com.glasslink.app.net.releaseLanMulticastLock
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -493,6 +496,7 @@ class ScreenCastService : Service() {
     private var announceRunning = false
     private var announceSocket: DatagramSocket? = null
     private var announceThread: Thread? = null
+    private var announceMulticastLock: android.net.wifi.WifiManager.MulticastLock? = null
 
     private fun startAnnounce() {
         if (announceRunning) return
@@ -503,6 +507,7 @@ class ScreenCastService : Service() {
             udp.broadcast = true
             udp.bind(InetSocketAddress(45832))
             announceSocket = udp
+            announceMulticastLock = acquireLanMulticastLock(applicationContext, "GlassLinkCastAnnounce")
         } catch (t: Throwable) {
             Log.w("GlassLinkCast", "announce socket failed: ${t.message}")
             announceRunning = false
@@ -544,14 +549,16 @@ class ScreenCastService : Service() {
                 val now = System.currentTimeMillis()
                 if (now - lastBroadcast > 2000) {
                     lastBroadcast = now
-                    try {
-                        udp.send(
-                            DatagramPacket(
-                                announce, announce.size,
-                                InetAddress.getByName("255.255.255.255"), 45832
+                    for (target in lanBroadcastTargets()) {
+                        try {
+                            udp.send(
+                                DatagramPacket(
+                                    announce, announce.size,
+                                    target, 45832
+                                )
                             )
-                        )
-                    } catch (_: Throwable) {
+                        } catch (_: Throwable) {
+                        }
                     }
                 }
             }
@@ -563,6 +570,8 @@ class ScreenCastService : Service() {
 
     private fun stopAnnounce() {
         announceRunning = false
+        releaseLanMulticastLock(announceMulticastLock)
+        announceMulticastLock = null
         try {
             announceSocket?.close()
         } catch (_: Throwable) {

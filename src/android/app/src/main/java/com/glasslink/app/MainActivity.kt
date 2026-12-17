@@ -142,7 +142,7 @@ private fun GlassLinkApp() {
     val c = LocalFluent.current
     var role by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
-    val discovery = remember { DiscoveryClient() }
+    val discovery = remember { DiscoveryClient(context.applicationContext) }
     val hosts by discovery.hosts.collectAsState()
     var manualOpen by remember { mutableStateOf(false) }
     var manualAddress by remember { mutableStateOf("") }

@@ -26,7 +26,7 @@ GlassLink 把手机或另一台 Windows 笔记本变成电脑的**真正的扩�
 
 ## 下载
 
-- **Windows 安装包（推荐）**：[GlassLinkSetup-0.1.3.exe](../../releases/latest/download/GlassLinkSetup-0.1.3.exe) — 双击即装，免管理员
+- **Windows 安装包（推荐）**：[GlassLinkSetup-0.1.4.exe](../../releases/latest/download/GlassLinkSetup-0.1.4.exe) — 双击即装，免管理员
 - Windows 免安装包：[GlassLink-win-x64.zip](../../releases/latest/download/GlassLink-win-x64.zip)
 - Android APK（debug 签名）：[GlassLink-android-debug.apk](../../releases/latest/download/GlassLink-android-debug.apk)
 
@@ -53,7 +53,7 @@ GlassLink 把手机或另一台 Windows 笔记本变成电脑的**真正的扩�
 1. 打开 `GlassLink.App.exe`。
 2. 点击「添加虚拟显示器」。如未安装驱动会提示安装随包附带的 Virtual Display Driver，确认后 Windows 会多出一块虚拟显示器。
 3. 打开「显示设置」，把新显示器拖到合适位置，选择分辨率/方向。
-4. 首页会显示本机设备名与设备 ID（`GL-XXXX-XXXX`），对方可直接在「我的设备」里看到本机并点击连接。
+4. 点「镜像本机屏幕」或「添加虚拟显示器」后电脑开始广播，首页会显示本机设备名与设备 ID（`GL-XXXX-XXXX`）；手机端「附近的设备」和其他电脑的「我的设备」才能发现本机并点击连接。
 
 ### 2. 手机当副屏
 

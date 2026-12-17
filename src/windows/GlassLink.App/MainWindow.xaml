@@ -95,7 +95,7 @@
                                             <StackPanel Spacing="2" VerticalAlignment="Center">
                                                 <TextBlock x:Name="DeviceNameText" Text="—" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource TextMainBrush}" />
                                                 <TextBlock x:Name="DeviceIdText" Text="—" FontSize="18" FontFamily="Consolas" FontWeight="SemiBold" Foreground="{ThemeResource AccentBrush}" />
-                                                <TextBlock Text="同局域网设备会在「我的设备」里看到它，点击即可连接" FontSize="11" Foreground="{ThemeResource TextDimBrush}" />
+                                                <TextBlock Text="点击「镜像本机屏幕」或「添加虚拟显示器」后，手机等设备才能在「我的设备」里发现并连接" FontSize="11" Foreground="{ThemeResource TextDimBrush}" TextWrapping="Wrap" />
                                             </StackPanel>
                                         </StackPanel>
 
@@ -152,7 +152,7 @@
                                 <Border Style="{StaticResource GlassCardStyle}">
                                     <StackPanel Spacing="6">
                                         <TextBlock Text="让对方看到这台电脑" Style="{StaticResource H2}" />
-                                        <TextBlock Text="同一局域网内的设备会在「我的设备」里发现这台电脑，点击即可看到并操作本机屏幕。" Style="{StaticResource Caption}" />
+                                        <TextBlock Text="同一局域网内的设备会在「我的设备」里发现这台电脑，点击即可看到并操作本机屏幕。请先在左侧点「镜像本机屏幕」或「添加虚拟显示器」。" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Border>
                                 <Border Grid.Column="1" Style="{StaticResource GlassCardStyle}">
@@ -316,7 +316,7 @@
                             <Border Style="{StaticResource GlassCardStyle}">
                                 <StackPanel Spacing="8">
                                     <TextBlock Text="关于" Style="{StaticResource H2}" />
-                                    <TextBlock Text="GlassLink 0.1.3 · Windows + Android · 仅局域网" Style="{StaticResource Caption}" />
+                                    <TextBlock Text="GlassLink 0.1.4 · Windows + Android · 仅局域网" Style="{StaticResource Caption}" />
                                     <TextBlock Text="虚拟显示器依赖 Parsec Virtual Display Adapter；驱动缺失时请先安装 Parsec。" Style="{StaticResource Caption}" />
                                 </StackPanel>
                             </Border>

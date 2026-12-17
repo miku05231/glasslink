@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
@@ -99,21 +102,69 @@ public sealed class DiscoveryService : IDisposable
         };
     }
 
-    private void Broadcast(object message)
+    private static IEnumerable<IPAddress> BroadcastTargets()
     {
+        yield return IPAddress.Broadcast;
+        NetworkInterface[] interfaces;
         try
         {
-            var udp = _udp;
-            if (udp == null)
-            {
-                return;
-            }
-
-            var bytes = JsonSerializer.SerializeToUtf8Bytes(message, ControlJson.Options);
-            udp.Send(bytes, bytes.Length, new IPEndPoint(IPAddress.Broadcast, DiscoveryPort));
+            interfaces = NetworkInterface.GetAllNetworkInterfaces();
         }
         catch
         {
+            yield break;
+        }
+
+        foreach (var nic in interfaces)
+        {
+            if (nic.OperationalStatus != OperationalStatus.Up ||
+                nic.NetworkInterfaceType == NetworkInterfaceType.Loopback)
+            {
+                continue;
+            }
+
+            foreach (var unicast in nic.GetIPProperties().UnicastAddresses)
+            {
+                if (unicast.Address.AddressFamily != AddressFamily.InterNetwork || unicast.IPv4Mask == null)
+                {
+                    continue;
+                }
+
+                var address = unicast.Address.GetAddressBytes();
+                var mask = unicast.IPv4Mask.GetAddressBytes();
+                var broadcast = new byte[4];
+                for (var i = 0; i < 4; i++)
+                {
+                    broadcast[i] = (byte)(address[i] | ~mask[i]);
+                }
+
+                var target = new IPAddress(broadcast);
+                if (!target.Equals(IPAddress.Broadcast))
+                {
+                    yield return target;
+                }
+            }
+        }
+    }
+
+    private void Broadcast(object message)
+    {
+        var udp = _udp;
+        if (udp == null)
+        {
+            return;
+        }
+
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(message, ControlJson.Options);
+        foreach (var target in BroadcastTargets().Distinct())
+        {
+            try
+            {
+                udp.Send(bytes, bytes.Length, new IPEndPoint(target, DiscoveryPort));
+            }
+            catch
+            {
+            }
         }
     }
 

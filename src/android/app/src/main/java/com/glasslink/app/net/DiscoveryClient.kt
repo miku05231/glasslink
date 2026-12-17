@@ -1,5 +1,7 @@
 package com.glasslink.app.net
 
+import android.content.Context
+import android.net.wifi.WifiManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
@@ -18,9 +20,10 @@ data class HostInfo(
     val deviceType: String = "pc"
 )
 
-class DiscoveryClient {
+class DiscoveryClient(private val context: Context? = null) {
     private val running = AtomicBoolean(false)
     private var socket: DatagramSocket? = null
+    private var multicastLock: WifiManager.MulticastLock? = null
     private var receiveThread: Thread? = null
     private var probeThread: Thread? = null
 
@@ -35,7 +38,10 @@ class DiscoveryClient {
             udp.broadcast = true
             udp.bind(InetSocketAddress(45832))
             socket = udp
+            multicastLock = acquireLanMulticastLock(context, "GlassLinkDiscovery")
         } catch (t: Throwable) {
+            releaseLanMulticastLock(multicastLock)
+            multicastLock = null
             running.set(false)
             return
         }
@@ -90,10 +96,11 @@ class DiscoveryClient {
         val udp = socket ?: return
         val payload = """{"magic":"GLS1P"}""".toByteArray(Charsets.UTF_8)
         while (running.get()) {
-            try {
-                val target = InetAddress.getByName("255.255.255.255")
-                udp.send(DatagramPacket(payload, payload.size, target, 45832))
-            } catch (_: Throwable) {
+            for (target in lanBroadcastTargets()) {
+                try {
+                    udp.send(DatagramPacket(payload, payload.size, target, 45832))
+                } catch (_: Throwable) {
+                }
             }
             try {
                 Thread.sleep(2500)
@@ -105,6 +112,8 @@ class DiscoveryClient {
 
     fun stop() {
         running.set(false)
+        releaseLanMulticastLock(multicastLock)
+        multicastLock = null
         try {
             socket?.close()
         } catch (_: Throwable) {
