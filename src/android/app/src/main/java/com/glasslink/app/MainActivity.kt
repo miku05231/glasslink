@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -66,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -84,39 +86,78 @@ import com.glasslink.app.ui.ViewerActivity
 import kotlinx.coroutines.launch
 
 private data class FluentColors(
-    val bg: Color,
+    val bgTop: Color,
+    val bgMid: Color,
+    val bgBottom: Color,
+    val orb1: Color,
+    val orb2: Color,
+    val orb3: Color,
+    val cardTop: Color,
+    val cardBottom: Color,
     val card: Color,
     val border: Color,
     val text: Color,
     val dim: Color,
+    val faint: Color,
     val accent: Color,
     val onAccent: Color,
     val subtle: Color,
-    val mint: Color
+    val subtleBorder: Color,
+    val mint: Color,
+    val navActive: Color,
+    val fieldBg: Color,
+    val dialogBg: Color,
+    val amber: Color
 )
 
 private val DarkFluent = FluentColors(
-    bg = Color(0xFF202020),
-    card = Color(0xFF292929),
-    border = Color(0xFF3D3D3D),
-    text = Color(0xFFFFFFFF),
-    dim = Color(0xFFC5C5C5),
-    accent = Color(0xFF60CDFF),
-    onAccent = Color(0xFF000000),
-    subtle = Color(0xFF333333),
-    mint = Color(0xFF6BE3B8)
+    bgTop = Color(0xFF060A16),
+    bgMid = Color(0xFF070B18),
+    bgBottom = Color(0xFF0B0921),
+    orb1 = Color(0x883366FF),
+    orb2 = Color(0x6600C2FF),
+    orb3 = Color(0x559060FF),
+    cardTop = Color(0x26FFFFFF),
+    cardBottom = Color(0x0AFFFFFF),
+    card = Color(0x14FFFFFF),
+    border = Color(0x24FFFFFF),
+    text = Color(0xFFF4F7FF),
+    dim = Color(0xFFA7B4CE),
+    faint = Color(0xFF7E8BA6),
+    accent = Color(0xFF85B8FF),
+    onAccent = Color(0xFFFFFFFF),
+    subtle = Color(0x12FFFFFF),
+    subtleBorder = Color(0x1CFFFFFF),
+    mint = Color(0xFF6BE3B8),
+    navActive = Color(0x4E5482FF),
+    fieldBg = Color(0x8C040A14),
+    dialogBg = Color(0xFF151B2A),
+    amber = Color(0xFFF0A63A)
 )
 
 private val LightFluent = FluentColors(
-    bg = Color(0xFFF3F3F3),
-    card = Color(0xFFFFFFFF),
-    border = Color(0xFFE5E5E5),
-    text = Color(0xFF1A1A1A),
-    dim = Color(0xFF616161),
-    accent = Color(0xFF005FB8),
+    bgTop = Color(0xFFEEF3FB),
+    bgMid = Color(0xFFF5F5FC),
+    bgBottom = Color(0xFFEEF1FB),
+    orb1 = Color(0x555C9BFF),
+    orb2 = Color(0x4D968CFF),
+    orb3 = Color(0x4D5CD7FF),
+    cardTop = Color(0xE8FFFFFF),
+    cardBottom = Color(0x99FFFFFF),
+    card = Color(0xCCFFFFFF),
+    border = Color(0xF2FFFFFF),
+    text = Color(0xFF101828),
+    dim = Color(0xFF53627B),
+    faint = Color(0xFF7C8AA0),
+    accent = Color(0xFF1A60DA),
     onAccent = Color(0xFFFFFFFF),
-    subtle = Color(0xFFFAFAFA),
-    mint = Color(0xFF0F7B5A)
+    subtle = Color(0xA6FFFFFF),
+    subtleBorder = Color(0xE6FFFFFF),
+    mint = Color(0xFF0F7B5A),
+    navActive = Color(0x2A2A68FF),
+    fieldBg = Color(0xB8FFFFFF),
+    dialogBg = Color(0xFFFFFFFF),
+    amber = Color(0xFFD98A1C)
 )
 
 private val LocalFluent = compositionLocalOf { DarkFluent }
@@ -127,7 +168,7 @@ class MainActivity : ComponentActivity() {
         DeviceIdentity.load(applicationContext)
         enableEdgeToEdge()
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF60CDFF))) {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF4B9BFF))) {
                 val colors = if (isSystemInDarkTheme()) DarkFluent else LightFluent
                 CompositionLocalProvider(LocalFluent provides colors) {
                     GlassLinkApp()
@@ -170,7 +211,32 @@ private fun GlassLinkApp() {
         manualOpen = true
     }
 
-    Box(Modifier.fillMaxSize().background(c.bg)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.linearGradient(listOf(c.bgTop, c.bgMid, c.bgBottom)))
+    ) {
+        Box(
+            Modifier
+                .size(460.dp)
+                .align(Alignment.TopEnd)
+                .offset(x = 150.dp, y = (-180).dp)
+                .background(Brush.radialGradient(listOf(c.orb1, Color.Transparent)))
+        )
+        Box(
+            Modifier
+                .size(380.dp)
+                .align(Alignment.BottomStart)
+                .offset(x = (-150).dp, y = 180.dp)
+                .background(Brush.radialGradient(listOf(c.orb2, Color.Transparent)))
+        )
+        Box(
+            Modifier
+                .size(380.dp)
+                .align(Alignment.BottomEnd)
+                .offset(x = 140.dp, y = 200.dp)
+                .background(Brush.radialGradient(listOf(c.orb3, Color.Transparent)))
+        )
         Column(
             Modifier
                 .fillMaxSize()
@@ -279,8 +345,8 @@ private fun Header() {
         Box(
             Modifier
                 .size(40.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(c.accent),
+                .clip(RoundedCornerShape(12.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF4B9BFF), Color(0xFF2B66FF), Color(0xFF5847F5)))),
             contentAlignment = Alignment.Center
         ) {
             androidx.compose.foundation.Image(
@@ -303,10 +369,10 @@ private fun StatusPill() {
     val c = LocalFluent.current
     Row(
         Modifier
-            .clip(RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(99.dp))
             .background(c.subtle)
-            .border(1.dp, c.border, RoundedCornerShape(4.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .border(1.dp, c.subtleBorder, RoundedCornerShape(99.dp))
+            .padding(horizontal = 11.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(c.mint))
@@ -322,18 +388,21 @@ private fun RoleSwitch(selected: Int, onSelect: (Int) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(c.card)
-            .border(1.dp, c.border, RoundedCornerShape(8.dp))
-            .padding(4.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(c.subtle)
+            .border(1.dp, c.subtleBorder, RoundedCornerShape(20.dp))
+            .padding(5.dp)
     ) {
         options.forEachIndexed { index, label ->
             val active = index == selected
             Box(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(if (active) c.accent else Color.Transparent)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        if (active) Brush.linearGradient(listOf(Color(0xFF4B9BFF), Color(0xFF2B66FF), Color(0xFF5847F5)))
+                        else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+                    )
                     .clickable { onSelect(index) }
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
@@ -357,9 +426,9 @@ private fun HeroCard(role: Int, onPrimary: () -> Unit, onManual: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(c.subtle),
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFF4B9BFF), Color(0xFF2B66FF), Color(0xFF5847F5)))),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -369,8 +438,8 @@ private fun HeroCard(role: Int, onPrimary: () -> Unit, onManual: () -> Unit) {
                             else -> Icons.Rounded.PlayArrow
                         },
                         contentDescription = null,
-                        tint = c.accent,
-                        modifier = Modifier.size(20.dp)
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
                 Spacer(Modifier.width(12.dp))
@@ -420,28 +489,27 @@ private fun HeroCard(role: Int, onPrimary: () -> Unit, onManual: () -> Unit) {
 @Composable
 private fun MiniStats() {
     val c = LocalFluent.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(c.subtle)
-            .padding(horizontal = 14.dp, vertical = 11.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Stat("虚拟屏", "1 个")
-        Stat("编码", "NVENC")
-        Stat("延迟", "< 60 ms")
-        Stat("安全", "TLS 1.3")
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        Stat("虚拟屏", "1 个", Modifier.weight(1f))
+        Stat("编码", "NVENC", Modifier.weight(1f))
+        Stat("延迟", "< 60 ms", Modifier.weight(1f))
+        Stat("安全", "TLS 1.3", Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun Stat(label: String, value: String) {
+private fun Stat(label: String, value: String, modifier: Modifier = Modifier) {
     val c = LocalFluent.current
-    Column {
-        Text(label, color = c.dim, fontSize = 10.sp)
+    Column(
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(c.subtle)
+            .border(1.dp, c.subtleBorder, RoundedCornerShape(14.dp))
+            .padding(horizontal = 9.dp, vertical = 9.dp)
+    ) {
+        Text(label, color = c.faint, fontSize = 9.sp)
         Spacer(Modifier.height(3.dp))
-        Text(value, color = c.text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Text(value, color = c.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -459,9 +527,18 @@ private fun ShortcutCard(icon: ImageVector, title: String, subtitle: String, mod
     val c = LocalFluent.current
     FluentCard(modifier.clickable(onClick = onClick)) {
         Column(Modifier.padding(16.dp)) {
-            Icon(icon, contentDescription = null, tint = c.accent, modifier = Modifier.size(20.dp))
+            Box(
+                Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(c.subtle),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
+            }
             Spacer(Modifier.height(12.dp))
             Text(title, color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(2.dp))
             Text(subtitle, color = c.dim, fontSize = 11.sp)
         }
     }
@@ -475,7 +552,7 @@ private fun SectionTitle(title: String, caption: String) {
         Spacer(Modifier.width(8.dp))
         Text(caption, color = c.dim, fontSize = 11.sp)
         Spacer(Modifier.weight(1f))
-        Icon(Icons.Rounded.Wifi, contentDescription = null, tint = c.dim, modifier = Modifier.size(15.dp))
+        Icon(Icons.Rounded.Wifi, contentDescription = null, tint = c.accent, modifier = Modifier.size(15.dp))
     }
 }
 
@@ -511,8 +588,9 @@ private fun DeviceRow(name: String, subtitle: String, icon: ImageVector, online:
             Box(
                 Modifier
                     .size(36.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(c.subtle),
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(c.subtle)
+                    .border(1.dp, c.subtleBorder, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(icon, contentDescription = null, tint = if (online) c.accent else c.dim, modifier = Modifier.size(19.dp))
@@ -524,9 +602,9 @@ private fun DeviceRow(name: String, subtitle: String, icon: ImageVector, online:
             }
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(RoundedCornerShape(99.dp))
                     .background(if (online) c.subtle else Color.Transparent)
-                    .border(1.dp, if (online) c.border else Color.Transparent, RoundedCornerShape(4.dp))
+                    .border(1.dp, if (online) c.subtleBorder else Color.Transparent, RoundedCornerShape(99.dp))
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -569,9 +647,9 @@ private fun Chip(text: String) {
     val c = LocalFluent.current
     Box(
         Modifier
-            .clip(RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(99.dp))
             .background(c.subtle)
-            .border(1.dp, c.border, RoundedCornerShape(4.dp))
+            .border(1.dp, c.subtleBorder, RoundedCornerShape(99.dp))
             .padding(horizontal = 10.dp, vertical = 5.dp)
     ) {
         Text(text, color = c.dim, fontSize = 11.sp)
@@ -589,11 +667,11 @@ private fun BottomBar(
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(c.card)
-            .border(1.dp, c.border, RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(c.cardTop, c.cardBottom)))
+            .border(1.dp, c.border, RoundedCornerShape(24.dp))
             .clickable(interactionSource = interaction, indication = null) { }
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -608,8 +686,8 @@ private fun NavItem(icon: ImageVector, label: String, active: Boolean, onClick: 
     val c = LocalFluent.current
     Column(
         Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (active) c.subtle else Color.Transparent)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (active) c.navActive else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -638,10 +716,10 @@ private fun PrimaryButton(
     Row(
         modifier
             .scale(scale)
-            .clip(RoundedCornerShape(4.dp))
-            .background(c.accent)
+            .clip(RoundedCornerShape(19.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF4B9BFF), Color(0xFF2B66FF), Color(0xFF5847F5))))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(vertical = 12.dp),
+            .padding(vertical = 13.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -656,11 +734,11 @@ private fun GhostButton(label: String, onClick: () -> Unit) {
     val c = LocalFluent.current
     Box(
         Modifier
-            .clip(RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(19.dp))
             .background(c.subtle)
-            .border(1.dp, c.border, RoundedCornerShape(4.dp))
+            .border(1.dp, c.border, RoundedCornerShape(19.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Text(label, color = c.text, fontSize = 13.sp)
     }
@@ -672,11 +750,11 @@ private fun FluentCard(
     content: @Composable () -> Unit
 ) {
     val c = LocalFluent.current
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(22.dp)
     Box(
         modifier
             .clip(shape)
-            .background(c.card)
+            .background(Brush.linearGradient(listOf(c.cardTop, c.cardBottom)))
             .border(1.dp, c.border, shape)
     ) {
         content()
@@ -695,7 +773,7 @@ private fun ManualDialog(
     val c = LocalFluent.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = c.card,
+        containerColor = c.dialogBg,
         title = { Text("手动连接", color = c.text, fontSize = 17.sp) },
         text = {
             Column {

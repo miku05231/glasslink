@@ -13,3 +13,13 @@ runtime/ffmpeg/
 *.user
 *.log
 tools/.cache/
+*.pdb
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.pem
+*.key
+.env
+.npmrc
+.git-credentials

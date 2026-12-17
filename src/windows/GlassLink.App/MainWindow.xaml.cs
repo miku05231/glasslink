@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using GlassLink.Core.Display;
 using GlassLink.Core.Net;
@@ -51,7 +52,9 @@ public sealed partial class MainWindow : Window
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
-        AppWindow.Resize(new SizeInt32(1220, 800));
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        var scale = Math.Max(1.0, GetDpiForWindow(hwnd) / 96.0);
+        AppWindow.Resize(new SizeInt32((int)Math.Round(1220 * scale), (int)Math.Round(800 * scale)));
 
         _dispatcher = DispatcherQueue.GetForCurrentThread();
         _state.Changed += () => _dispatcher.TryEnqueue(UpdateUi);
@@ -82,6 +85,9 @@ public sealed partial class MainWindow : Window
         _ = EnsureVisibleAsync();
     }
 
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
     private async Task EnsureVisibleAsync()
     {
         try
@@ -111,23 +117,24 @@ public sealed partial class MainWindow : Window
         // Explicit palette: Application.Current.Resources resolves theme dictionaries
         // against the system theme, not the element theme, so code-side brushes cannot
         // come from there.
-        _textMain = new SolidColorBrush(_light ? Color.FromArgb(255, 0x1A, 0x1A, 0x1A) : Color.FromArgb(255, 0xFF, 0xFF, 0xFF));
-        _textDim = new SolidColorBrush(_light ? Color.FromArgb(255, 0x61, 0x61, 0x61) : Color.FromArgb(255, 0xC5, 0xC5, 0xC5));
-        _accent = new SolidColorBrush(_light ? Color.FromArgb(255, 0x00, 0x5F, 0xB8) : Color.FromArgb(255, 0x60, 0xCD, 0xFF));
-        _subtleFill = new SolidColorBrush(_light ? Color.FromArgb(255, 0xFA, 0xFA, 0xFA) : Color.FromArgb(20, 0xFF, 0xFF, 0xFF));
-        _subtleBorder = new SolidColorBrush(_light ? Color.FromArgb(255, 0xE5, 0xE5, 0xE5) : Color.FromArgb(26, 0xFF, 0xFF, 0xFF));
-        _navActive = new SolidColorBrush(_light ? Color.FromArgb(255, 0xED, 0xED, 0xED) : Color.FromArgb(30, 0xFF, 0xFF, 0xFF));
-        _primaryText = new SolidColorBrush(_light ? Color.FromArgb(255, 0xFF, 0xFF, 0xFF) : Color.FromArgb(255, 0x00, 0x00, 0x00));
+        _textMain = new SolidColorBrush(_light ? Color.FromArgb(255, 0x10, 0x18, 0x28) : Color.FromArgb(255, 0xF4, 0xF7, 0xFF));
+        _textDim = new SolidColorBrush(_light ? Color.FromArgb(255, 0x53, 0x62, 0x7B) : Color.FromArgb(255, 0xA7, 0xB4, 0xCE));
+        _accent = new SolidColorBrush(_light ? Color.FromArgb(255, 0x1A, 0x60, 0xDA) : Color.FromArgb(255, 0x85, 0xB8, 0xFF));
+        _subtleFill = new SolidColorBrush(_light ? Color.FromArgb(166, 0xFF, 0xFF, 0xFF) : Color.FromArgb(18, 0xFF, 0xFF, 0xFF));
+        _subtleBorder = new SolidColorBrush(_light ? Color.FromArgb(230, 0xFF, 0xFF, 0xFF) : Color.FromArgb(28, 0xFF, 0xFF, 0xFF));
+        _navActive = new SolidColorBrush(_light ? Color.FromArgb(42, 0x2A, 0x68, 0xFF) : Color.FromArgb(78, 0x54, 0x82, 0xFF));
+        _primaryText = new SolidColorBrush(Color.FromArgb(255, 0xFF, 0xFF, 0xFF));
         _mint = new SolidColorBrush(_light ? Color.FromArgb(255, 0x0F, 0x7B, 0x5A) : Color.FromArgb(255, 0x6B, 0xE3, 0xB8));
         _accentGradient = _accent;
 
-        ThemeLightButton.Background = _light ? _accent : _subtleFill;
-        ThemeDarkButton.Background = _light ? _subtleFill : _accent;
+        var themeActive = new SolidColorBrush(Color.FromArgb(255, 0x2B, 0x66, 0xFF));
+        ThemeLightButton.Background = _light ? themeActive : _subtleFill;
+        ThemeDarkButton.Background = _light ? _subtleFill : themeActive;
         ThemeLightButton.Foreground = _light ? _primaryText : _textMain;
         ThemeDarkButton.Foreground = _light ? _textMain : _primaryText;
 
         var bar = AppWindow.TitleBar;
-        var fg = _light ? Color.FromArgb(255, 0x1A, 0x1A, 0x1A) : Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
+        var fg = _light ? Color.FromArgb(255, 0x10, 0x18, 0x28) : Color.FromArgb(255, 0xF4, 0xF7, 0xFF);
         var dim = _light ? Color.FromArgb(255, 0x8A, 0x8A, 0x8A) : Color.FromArgb(255, 0x8A, 0x8A, 0x8A);
         bar.ButtonBackgroundColor = Colors.Transparent;
         bar.ButtonInactiveBackgroundColor = Colors.Transparent;
@@ -171,6 +178,7 @@ public sealed partial class MainWindow : Window
             button.Background = active
                 ? _navActive
                 : new SolidColorBrush(Colors.Transparent);
+            button.Foreground = active ? _textMain : _textDim;
         }
     }
 
@@ -187,20 +195,22 @@ public sealed partial class MainWindow : Window
             : $"GlassLink · {_state.Status}";
         SetTrayTip?.Invoke(tip);
         StatusBarDot.Foreground = live
-            ? new SolidColorBrush(_light ? Color.FromArgb(255, 0x0F, 0x7B, 0x5A) : Color.FromArgb(255, 0x6B, 0xE3, 0xB8))
-            : new SolidColorBrush(_light ? Color.FromArgb(255, 0x8A, 0x8A, 0x8A) : Color.FromArgb(135, 0xFF, 0xFF, 0xFF));
+            ? _mint
+            : _textDim;
         SidebarDeviceName.Text = _state.DeviceName;
         SidebarDeviceId.Text = _state.DeviceId;
         DeviceNameText.Text = _state.DeviceName;
         DeviceIdText.Text = _state.DeviceId;
         LocalDeviceIcon.Glyph = _state.DeviceType == DeviceTypes.Phone ? PhoneGlyph : PcGlyph;
-        var driver = _state.DriverStatus();
-        DriverText.Text = driver;
-        HostDriverText.Text = driver;
+        HostDriverText.Text = _state.DriverStatus();
 
         var hosting = _state.IsHosting;
         HostDeviceIdText.Text = _state.DeviceId;
         HostingStateText.Text = hosting ? "正在共享" : "未共享";
+        HostingBadgeText.Text = hosting ? "正在共享" : (_state.IsListening ? "正在监听" : "未共享");
+        HostStateDot.Fill = hosting
+            ? _mint
+            : new SolidColorBrush(_state.IsListening ? Color.FromArgb(255, 0x6B, 0xE3, 0xB8) : Color.FromArgb(255, 0xF0, 0xA6, 0x3A));
         StreamInfoText.Text = hosting
             ? $"{_state.Host.Width}×{_state.Host.Height}@{_state.Host.Fps}"
             : "—";
@@ -330,8 +340,8 @@ public sealed partial class MainWindow : Window
             DeviceList.Children.Add(new TextBlock
             {
                 Text = "未发现设备",
-                FontSize = 11,
-                Margin = new Thickness(10, 2, 0, 0),
+                FontSize = 12,
+                Margin = new Thickness(10, 6, 0, 0),
                 Foreground = _textDim
             });
             return;
@@ -342,16 +352,17 @@ public sealed partial class MainWindow : Window
             var content = new Grid { ColumnSpacing = 10 };
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             var isPhone = string.Equals(host.DeviceType, DeviceTypes.Phone, StringComparison.OrdinalIgnoreCase);
             var badge = new Border
             {
-                Width = 30,
-                Height = 30,
-                CornerRadius = new CornerRadius(8),
+                Width = 32,
+                Height = 32,
+                CornerRadius = new CornerRadius(10),
                 Background = isPhone
-                    ? new SolidColorBrush(Color.FromArgb(40, 0x6B, 0xE3, 0xB8))
-                    : _subtleFill,
+                    ? new SolidColorBrush(_light ? Color.FromArgb(40, 0x64, 0x55, 0xE8) : Color.FromArgb(58, 0x7C, 0x6C, 0xFF))
+                    : new SolidColorBrush(_light ? Color.FromArgb(36, 0x2B, 0x66, 0xFF) : Color.FromArgb(54, 0x4B, 0x9B, 0xFF)),
                 BorderBrush = _subtleBorder,
                 BorderThickness = new Thickness(1),
                 VerticalAlignment = VerticalAlignment.Center,
@@ -360,7 +371,9 @@ public sealed partial class MainWindow : Window
                     Glyph = isPhone ? PhoneGlyph : PcGlyph,
                     FontFamily = (FontFamily)Application.Current.Resources["IconFont"],
                     FontSize = 15,
-                    Foreground = isPhone ? _mint : _accent,
+                    Foreground = isPhone
+                        ? new SolidColorBrush(_light ? Color.FromArgb(255, 0x5B, 0x4B, 0xE8) : Color.FromArgb(255, 0xB8, 0xA6, 0xFF))
+                        : _accent,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center
                 }
@@ -373,6 +386,7 @@ public sealed partial class MainWindow : Window
                 Text = host.Name,
                 Foreground = _textMain,
                 FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
                 TextTrimming = TextTrimming.CharacterEllipsis
             });
             var subtitle = string.IsNullOrEmpty(host.DeviceId)
@@ -387,6 +401,7 @@ public sealed partial class MainWindow : Window
             });
             Grid.SetColumn(text, 1);
             content.Children.Add(text);
+
             var typeLabel = new TextBlock
             {
                 Text = isPhone ? "手机" : "电脑",
@@ -395,7 +410,6 @@ public sealed partial class MainWindow : Window
                 VerticalAlignment = VerticalAlignment.Center
             };
             Grid.SetColumn(typeLabel, 2);
-            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             content.Children.Add(typeLabel);
 
             var row = new Button
@@ -405,8 +419,8 @@ public sealed partial class MainWindow : Window
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Background = new SolidColorBrush(Colors.Transparent),
                 BorderThickness = new Thickness(0),
-                CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(10, 7, 10, 7)
+                CornerRadius = new CornerRadius(13),
+                Padding = new Thickness(9, 7, 9, 7)
             };
             row.Click += (_, _) => OpenViewer(host.Address, host.Port, host.Name);
             DeviceList.Children.Add(row);

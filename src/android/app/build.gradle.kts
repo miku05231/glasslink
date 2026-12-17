@@ -4,41 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val senderKeystoreDir = layout.buildDirectory.dir("generated/glasslink/res/raw")
-val generateSenderKeystore = tasks.register("generateSenderKeystore") {
-    val keystore = senderKeystoreDir.map { it.file("sender.p12") }
-    outputs.file(keystore)
-    doLast {
-        val target = keystore.get().asFile
-        target.parentFile.mkdirs()
-        if (!target.exists()) {
-            val keytool = File(
-                System.getProperty("java.home"),
-                if (System.getProperty("os.name").startsWith("Windows")) "bin/keytool.exe" else "bin/keytool"
-            )
-            exec {
-                commandLine(
-                    keytool.absolutePath,
-                    "-genkeypair",
-                    "-alias", "glasslink",
-                    "-keyalg", "EC",
-                    "-groupname", "secp256r1",
-                    "-keystore", target.absolutePath,
-                    "-storetype", "PKCS12",
-                    "-storepass", "glasslink",
-                    "-keypass", "glasslink",
-                    "-dname", "CN=GlassLink Phone",
-                    "-validity", "3650",
-                    "-noprompt"
-                )
-            }
-        }
-    }
-}
-tasks.named("preBuild").configure { dependsOn(generateSenderKeystore) }
-
 android {
-    sourceSets["main"].res.srcDir(layout.buildDirectory.dir("generated/glasslink/res"))
     namespace = "com.glasslink.app"
     compileSdk = 35
 
@@ -46,8 +12,8 @@ android {
         applicationId = "com.glasslink.app"
         minSdk = 31
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.1.4"
+        versionCode = 6
+        versionName = "0.1.5"
     }
 
     buildTypes {

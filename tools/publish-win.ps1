@@ -26,6 +26,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "dotnet publish failed with exit code $LASTEXITCODE"
 }
 
+Get-ChildItem -Path $Out -Recurse -Filter *.pdb -ErrorAction SilentlyContinue | Remove-Item -Force
 $zip = Join-Path $root "dist\GlassLink-win-x64.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
 Compress-Archive -Path (Join-Path $Out "*") -DestinationPath $zip -Force

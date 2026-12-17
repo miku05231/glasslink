@@ -39,12 +39,8 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.nio.ByteBuffer
-import java.security.KeyStore
-import java.security.SecureRandom
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicBoolean
-import javax.net.ssl.KeyManagerFactory
-import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
 
@@ -412,18 +408,7 @@ class ScreenCastService : Service() {
     }
 
     private fun createServer(): SSLServerSocket {
-        val password = KEYSTORE_PASSWORD.toCharArray()
-        val keyStore = KeyStore.getInstance("PKCS12")
-        resources.openRawResource(R.raw.sender).use { stream ->
-            keyStore.load(stream, password)
-        }
-
-        val keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
-        keyManagerFactory.init(keyStore, password)
-
-        val context = SSLContext.getInstance("TLS")
-        context.init(keyManagerFactory.keyManagers, null, SecureRandom())
-
+        val context = TlsIdentity.createSelfSignedContext("GlassLink ${DeviceIdentity.id}")
         val socket = context.serverSocketFactory.createServerSocket(PORT) as SSLServerSocket
         socket.reuseAddress = true
         return socket
@@ -630,6 +615,5 @@ class ScreenCastService : Service() {
         const val EXTRA_DATA = "resultData"
         const val PORT = 45833
         private const val CHANNEL = "glasslink_cast"
-        private const val KEYSTORE_PASSWORD = "glasslink"
     }
 }

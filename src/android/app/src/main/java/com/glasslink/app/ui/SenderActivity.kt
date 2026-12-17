@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,6 +59,7 @@ import com.glasslink.app.net.DeviceIdentity
 
 private data class SenderColors(
     val bg: Color,
+    val bgEnd: Color,
     val card: Color,
     val border: Color,
     val text: Color,
@@ -70,27 +72,29 @@ private data class SenderColors(
 )
 
 private val SenderDark = SenderColors(
-    bg = Color(0xFF202020),
-    card = Color(0xFF292929),
-    border = Color(0xFF3D3D3D),
-    text = Color(0xFFFFFFFF),
-    dim = Color(0xFFC5C5C5),
-    accent = Color(0xFF60CDFF),
-    onAccent = Color(0xFF000000),
-    subtle = Color(0xFF333333),
+    bg = Color(0xFF060A16),
+    bgEnd = Color(0xFF0B0921),
+    card = Color(0xFF1AFFFFFF),
+    border = Color(0xFF24FFFFFF),
+    text = Color(0xFFF4F7FF),
+    dim = Color(0xFFA7B4CE),
+    accent = Color(0xFF4B9BFF),
+    onAccent = Color(0xFFFFFFFF),
+    subtle = Color(0xFF12FFFFFF),
     mint = Color(0xFF6BE3B8),
-    warn = Color(0xFFFF99A4)
+    warn = Color(0xFFFF9AA4)
 )
 
 private val SenderLight = SenderColors(
-    bg = Color(0xFFF3F3F3),
-    card = Color(0xFFFFFFFF),
-    border = Color(0xFFE5E5E5),
-    text = Color(0xFF1A1A1A),
-    dim = Color(0xFF616161),
-    accent = Color(0xFF005FB8),
+    bg = Color(0xFFEEF3FB),
+    bgEnd = Color(0xFFEEF1FB),
+    card = Color(0xFFD9FFFFFF),
+    border = Color(0xFFF2FFFFFF),
+    text = Color(0xFF101828),
+    dim = Color(0xFF53627B),
+    accent = Color(0xFF2B66FF),
     onAccent = Color(0xFFFFFFFF),
-    subtle = Color(0xFFFAFAFA),
+    subtle = Color(0xFFA6FFFFFF),
     mint = Color(0xFF0F7B5A),
     warn = Color(0xFFC42B1C)
 )
@@ -161,7 +165,7 @@ private fun SenderScreen(
     onStop: () -> Unit
 ) {
     val c = colors
-    Box(Modifier.fillMaxSize().background(c.bg)) {
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(c.bg, c.bgEnd)))) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -174,9 +178,9 @@ private fun SenderScreen(
                 Box(
                     Modifier
                         .size(38.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(c.subtle)
-                        .border(1.dp, c.border, RoundedCornerShape(8.dp))
+                        .border(1.dp, c.border, RoundedCornerShape(12.dp))
                         .clickable(onClick = onBack),
                     contentAlignment = Alignment.Center
                 ) {
@@ -196,12 +200,12 @@ private fun SenderScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(c.subtle),
+                                .size(46.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Brush.linearGradient(listOf(Color(0xFF4B9BFF), Color(0xFF2B66FF), Color(0xFF5847F5)))),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.Cast, contentDescription = null, tint = c.accent, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.Cast, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
@@ -269,9 +273,12 @@ private fun SenderScreen(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(if (status.running) c.subtle else c.accent)
-                            .border(1.dp, if (status.running) c.border else Color.Transparent, RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(19.dp))
+                            .background(
+                                if (status.running) Brush.linearGradient(listOf(c.subtle, c.subtle))
+                                else Brush.linearGradient(listOf(Color(0xFF4B9BFF), Color(0xFF2B66FF), Color(0xFF5847F5)))
+                            )
+                            .border(1.dp, if (status.running) c.border else Color.Transparent, RoundedCornerShape(19.dp))
                             .clickable { if (status.running) onStop() else onStart() }
                             .padding(vertical = 13.dp),
                         horizontalArrangement = Arrangement.Center,
@@ -321,12 +328,12 @@ private fun SenderScreen(
 
 @Composable
 private fun FluentCard(colors: SenderColors, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(22.dp)
     Box(
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(colors.card)
+            .background(Brush.linearGradient(listOf(colors.card, colors.card)))
             .border(1.dp, colors.border, shape)
     ) {
         content()

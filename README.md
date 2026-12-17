@@ -15,18 +15,18 @@ GlassLink 把手机或另一台 Windows 笔记本变成电脑的**真正的扩�
 | 功能 | 状态 | 验证方式 |
 |---|---|---|
 | Windows 主机 + 虚拟显示器 | 已完成 | 虚拟屏出现在显示设置；支持 60/120/144/240Hz 档位 |
-| 安卓接收（Wi-Fi 自动发现 + 设备 ID 直连） | 已完成 | vivo X200 Pro mini，Android 15，实时 1080p，触摸回传成功 |
+| 安卓接收（Wi-Fi 自动发现 + 设备 ID 直连） | 已完成 | Android 15 真机，实时 1080p，触摸回传成功 |
 | Windows 客户端（笔记本副屏） | 已完成 | 一台 Windows 11 笔记本通过局域网连接，43–48 fps，1080p 桌面 |
 | 输入回传 | 已完成 | 接收端指针注入到虚拟屏中心，手机触摸切换窗口成功 |
 | 高刷新（60/120/144/240） | 已完成 | 1080p 主机编码 118–120fps；2560×1440@120 目标主机 91–102fps |
 | 无黑边显示 | 已完成 | 安卓默认填满；Windows 窗口按视频比例自适应 |
-| 手机 → 电脑投屏 | 已完成 | 整屏镜像，1216×2640，约 120fps，电脑窗口接收 |
+| 手机 → 电脑投屏 | 已完成 | 整屏镜像，约 120fps，电脑窗口接收 |
 
-实测环境：Windows 11 26300、RTX 3080 Ti（NVENC）、Parsec Virtual Display Adapter 0.45、一台 2640×1216 / 120Hz 的 Android 15 手机，以及一台通过局域网连接的 Windows 11 笔记本。
+实测环境：Windows 11、NVIDIA 显卡（NVENC）、虚拟显示驱动，以及一台 Android 15 手机和一台通过局域网连接的 Windows 11 笔记本。
 
 ## 下载
 
-- **Windows 安装包（推荐）**：[GlassLinkSetup-0.1.4.exe](../../releases/latest/download/GlassLinkSetup-0.1.4.exe) — 双击即装，免管理员
+- **Windows 安装包（推荐）**：[GlassLinkSetup-0.1.5.exe](../../releases/latest/download/GlassLinkSetup-0.1.5.exe) — 双击即装，免管理员
 - Windows 免安装包：[GlassLink-win-x64.zip](../../releases/latest/download/GlassLink-win-x64.zip)
 - Android APK（debug 签名）：[GlassLink-android-debug.apk](../../releases/latest/download/GlassLink-android-debug.apk)
 
@@ -94,7 +94,7 @@ GlassLink.App.exe --connect <手机IP> [端口]
 
 依赖：
 
-- .NET 8 SDK（本机装在 `D:\chat\.tools\dotnet`）
+- .NET 8 SDK（`dotnet` 在 PATH 中，或通过 `DOTNET_ROOT` 指定）
 - FFmpeg 8.1 shared 运行库（`runtime/ffmpeg`，来自 BtbN 的 win64-gpl-shared 构建）
 - 首次构建会从 NuGet 还原 Windows App SDK 1.6、Vortice、FFmpeg.AutoGen；FFmpeg 运行库需先下载到 `runtime/ffmpeg`
 
@@ -112,7 +112,7 @@ dotnet build src\windows\GlassLink.App\GlassLink.App.csproj -c Debug -p:Platform
 ```powershell
 cd src\android
 $env:JAVA_HOME = "C:\Program Files\Java\jdk-21"
-$env:ANDROID_HOME = "D:\chat\.tools\android-sdk"
+$env:ANDROID_HOME = "<Android SDK 路径>"
 .\gradlew assembleDebug
 ```
 
