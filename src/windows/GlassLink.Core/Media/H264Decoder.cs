@@ -5,10 +5,14 @@ namespace GlassLink.Core.Media;
 
 public sealed class DecodedFrame
 {
-    public byte[] Bgra { get; init; } = Array.Empty<byte>();
+    public byte[] Y { get; init; } = Array.Empty<byte>();
+    public byte[] U { get; init; } = Array.Empty<byte>();
+    public byte[] V { get; init; } = Array.Empty<byte>();
+    public int YStride { get; init; }
+    public int UStride { get; init; }
+    public int VStride { get; init; }
     public int Width { get; init; }
     public int Height { get; init; }
-    public int Stride { get; init; }
     public long PtsUs { get; init; }
 }
 
@@ -17,18 +21,13 @@ public sealed unsafe class H264Decoder : IDisposable
     private AVCodecContext* _ctx;
     private AVPacket* _packet;
     private AVFrame* _frame;
-    private SwsContext* _sws;
-    private int _srcWidth;
-    private int _srcHeight;
-    private AVPixelFormat _srcFormat;
-    private readonly byte[][] _buffers = new byte[2][];
+
+    private readonly byte[][] _yBuffers = new byte[4][];
+    private readonly byte[][] _uBuffers = new byte[4][];
+    private readonly byte[][] _vBuffers = new byte[4][];
     private int _bufferIndex;
     private bool _seenKeyFrame;
     private int _consecutiveErrors;
-    private volatile int _requestedWidth;
-    private volatile int _requestedHeight;
-    private int _outWidth;
-    private int _outHeight;
 
     public H264Decoder()
     {
@@ -49,10 +48,9 @@ public sealed unsafe class H264Decoder : IDisposable
         _frame = ffmpeg.av_frame_alloc();
     }
 
+    /// <summary>Output is always native video resolution; the GPU scaler handles any window size.</summary>
     public void SetOutputSize(int width, int height)
     {
-        _requestedWidth = width > 0 ? width & ~1 : 0;
-        _requestedHeight = height > 0 ? height & ~1 : 0;
     }
 
     public DecodedFrame? Decode(byte[] annexB, long ptsUs, bool keyFrame = false)
@@ -105,48 +103,80 @@ public sealed unsafe class H264Decoder : IDisposable
         FfmpegRuntime.ThrowIfError(ret, "receive_frame");
         _consecutiveErrors = 0;
 
+        var format = (AVPixelFormat)_frame->format;
+        if (format != AVPixelFormat.AV_PIX_FMT_YUV420P && format != AVPixelFormat.AV_PIX_FMT_YUVJ420P)
+        {
+            // NVENC emits yuv420p; ignore unexpected formats instead of stalling the stream.
+            ffmpeg.av_frame_unref(_frame);
+            return null;
+        }
+
         var width = _frame->width;
         var height = _frame->height;
-        var format = (AVPixelFormat)_frame->format;
-        var outWidth = _requestedWidth > 0 ? _requestedWidth : width;
-        var outHeight = _requestedHeight > 0 ? _requestedHeight : height;
+        var ySize = width * height;
+        var uvWidth = width / 2;
+        var uvHeight = height / 2;
+        var uvSize = uvWidth * uvHeight;
 
-        if (_sws == null || width != _srcWidth || height != _srcHeight || format != _srcFormat ||
-            outWidth != _outWidth || outHeight != _outHeight)
-        {
-            RecreateScaler(width, height, format, outWidth, outHeight);
-        }
-
-        var stride = outWidth * 4;
-        var length = stride * outHeight;
         var slot = _bufferIndex;
-        _bufferIndex ^= 1;
-        var data = _buffers[slot];
-        if (data == null || data.Length != length)
-        {
-            data = new byte[length];
-            _buffers[slot] = data;
-        }
+        _bufferIndex = (_bufferIndex + 1) & 3;
+        var y = Ensure(_yBuffers, slot, ySize);
+        var u = Ensure(_uBuffers, slot, uvSize);
+        var v = Ensure(_vBuffers, slot, uvSize);
 
-        fixed (byte* dst = data)
-        {
-            var dstData = new byte*[4];
-            dstData[0] = dst;
-            var dstStride = new[] { stride, 0, 0, 0 };
-            ffmpeg.sws_scale(_sws, _frame->data, _frame->linesize, 0, height, dstData, dstStride);
-        }
+        CopyPlane(y, _frame->data[0], _frame->linesize[0], width, height);
+        CopyPlane(u, _frame->data[1], _frame->linesize[1], uvWidth, uvHeight);
+        CopyPlane(v, _frame->data[2], _frame->linesize[2], uvWidth, uvHeight);
 
         var result = new DecodedFrame
         {
-            Bgra = data,
-            Width = outWidth,
-            Height = outHeight,
-            Stride = stride,
+            Y = y,
+            U = u,
+            V = v,
+            YStride = width,
+            UStride = uvWidth,
+            VStride = uvWidth,
+            Width = width,
+            Height = height,
             PtsUs = _frame->pts
         };
 
         ffmpeg.av_frame_unref(_frame);
         return result;
+    }
+
+    private static byte[] Ensure(byte[][] buffers, int slot, int length)
+    {
+        var data = buffers[slot];
+        if (data == null || data.Length != length)
+        {
+            data = new byte[length];
+            buffers[slot] = data;
+        }
+
+        return data;
+    }
+
+    private static void CopyPlane(byte[] destination, byte* source, int sourceStride, int width, int height)
+    {
+        if (source == null || width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        fixed (byte* dst = destination)
+        {
+            if (sourceStride == width)
+            {
+                Buffer.MemoryCopy(source, dst, (long)width * height, (long)width * height);
+                return;
+            }
+
+            for (var row = 0; row < height; row++)
+            {
+                Buffer.MemoryCopy(source + (long)row * sourceStride, dst + (long)row * width, width, width);
+            }
+        }
     }
 
     private void RecoverOnError()
@@ -160,39 +190,8 @@ public sealed unsafe class H264Decoder : IDisposable
         }
     }
 
-    private void RecreateScaler(int width, int height, AVPixelFormat format, int outWidth, int outHeight)
-    {
-        if (_sws != null)
-        {
-            ffmpeg.sws_freeContext(_sws);
-            _sws = null;
-        }
-
-        _sws = ffmpeg.sws_getContext(
-            width, height, format,
-            outWidth, outHeight, AVPixelFormat.AV_PIX_FMT_BGRA,
-            (int)SwsFlags.SWS_FAST_BILINEAR, null, null, null);
-
-        if (_sws == null)
-        {
-            throw new InvalidOperationException("sws_getContext failed");
-        }
-
-        _srcWidth = width;
-        _srcHeight = height;
-        _srcFormat = format;
-        _outWidth = outWidth;
-        _outHeight = outHeight;
-    }
-
     public void Dispose()
     {
-        if (_sws != null)
-        {
-            ffmpeg.sws_freeContext(_sws);
-            _sws = null;
-        }
-
         if (_frame != null)
         {
             var frame = _frame;

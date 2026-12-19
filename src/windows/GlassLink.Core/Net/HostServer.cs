@@ -40,6 +40,7 @@ public sealed class HostServer : IDisposable
     private int _height;
     private int _bitrateKbps = 18000;
     private bool _audioEnabled;
+    private int _pendingClients;
 
     public HostServer()
     {
@@ -97,10 +98,24 @@ public sealed class HostServer : IDisposable
         }
     }
 
+    /// <summary>Invoked after a client says hello and before the host answers with display info.</summary>
+    public Func<Task>? ClientConnecting { get; set; }
+    public event Action? ClientsDrained;
     public event Action<string>? ClientConnected;
     public event Action<string>? StatusChanged;
     public event Action<StatsMessage>? StatsReceived;
     public event Action<string>? Faulted;
+
+    public bool HasActiveConnections
+    {
+        get
+        {
+            lock (_clientsGate)
+            {
+                return _clients.Count + Volatile.Read(ref _pendingClients) > 0;
+            }
+        }
+    }
     public event Action<string>? Trace;
     public event Action<string>? AudioLog;
 
@@ -186,6 +201,7 @@ public sealed class HostServer : IDisposable
         var fps = _fps;
         var encoder = new ScreenEncoder();
         encoder.Faulted += message => Faulted?.Invoke(message);
+        encoder.Log += message => Trace?.Invoke("encoder: " + message);
         encoder.FrameReady += frame =>
         {
             byte[] header = new byte[PacketHeader.Size];
@@ -471,8 +487,10 @@ public sealed class HostServer : IDisposable
     private async Task HandleClient(TcpClient tcp, CancellationToken token)
     {
         tcp.NoDelay = true;
+        tcp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
         SslStream? ssl = null;
         ClientLink? link = null;
+        Interlocked.Increment(ref _pendingClients);
         try
         {
             ssl = new SslStream(tcp.GetStream(), false);
@@ -495,6 +513,33 @@ public sealed class HostServer : IDisposable
             var clientDeviceId = hello?.DeviceId ?? string.Empty;
             var clientDeviceType = DeviceTypes.Normalize(hello?.DeviceType);
             Trace?.Invoke($"client hello name={name} deviceId={clientDeviceId} deviceType={clientDeviceType} remote={tcp.Client.RemoteEndPoint}");
+
+            var prepare = ClientConnecting;
+            if (prepare != null)
+            {
+                try
+                {
+                    await prepare();
+                }
+                catch (Exception ex)
+                {
+                    Trace?.Invoke("client prepare failed: " + ex.Message);
+                    try
+                    {
+                        await NetUtil.WriteControlAsync(ssl, new WelcomeMessage(
+                            Name: Name,
+                            DeviceId: DeviceId,
+                            DeviceType: DeviceType,
+                            Error: ex.Message), token);
+                    }
+                    catch
+                    {
+                    }
+
+                    Faulted?.Invoke(ex.Message);
+                    return;
+                }
+            }
 
             await NetUtil.WriteControlAsync(ssl, new WelcomeMessage(
                 Name: Name,
@@ -534,6 +579,7 @@ public sealed class HostServer : IDisposable
         }
         finally
         {
+            var pending = Interlocked.Decrement(ref _pendingClients);
             if (link != null)
             {
                 lock (_clientsGate)
@@ -541,13 +587,25 @@ public sealed class HostServer : IDisposable
                     _clients.Remove(link);
                 }
 
-                link.Dispose();
+                try
+                {
+                    link.Dispose();
+                }
+                catch
+                {
+                }
+
                 StatusChanged?.Invoke($"{link.Name} 已断开");
                 Trace?.Invoke($"client disconnected name={link.Name} deviceId={link.DeviceId} deviceType={link.DeviceType}");
             }
 
             ssl?.Dispose();
             tcp.Dispose();
+
+            if (pending <= 0 && ClientCount == 0)
+            {
+                ClientsDrained?.Invoke();
+            }
         }
     }
 

@@ -213,8 +213,8 @@
                                         <FontIcon Glyph="&#xE701;" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{ThemeResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <TextBlock Grid.Column="1" FontSize="11.5" Foreground="{ThemeResource TextDimBrush}" VerticalAlignment="Center" Margin="0,9,0,9" TextWrapping="Wrap">
-                                        <Run FontWeight="SemiBold" Foreground="{ThemeResource TextMainBrush}">本机共享后自动出现在附近设备里。</Run>
-                                        <Run> 同一局域网的手机或电脑会在「我的设备」中看到这台电脑，点击即可连接。</Run>
+                                        <Run FontWeight="SemiBold" Foreground="{ThemeResource TextMainBrush}">开启共享后本机出现在附近设备里。</Run>
+                                        <Run> 有设备连接时才会创建虚拟屏并开始传输，最后一个连接断开后自动释放。</Run>
                                     </TextBlock>
                                 </Grid>
                             </Border>
@@ -299,7 +299,7 @@
                             <Border Style="{StaticResource GlassCardStyle}">
                                 <StackPanel Spacing="8">
                                     <TextBlock Text="使用顺序" Style="{StaticResource H2}" />
-                                    <TextBlock Text="1. 点击「添加并开始共享」，Windows 会多出一块虚拟显示器。" Style="{StaticResource Caption}" />
+                                    <TextBlock Text="1. 点击「添加并开始共享」开启等待连接；有设备连上时才创建虚拟显示器并开始串流，断开后自动释放。" Style="{StaticResource Caption}" />
                                     <TextBlock Text="2. 在「显示设置」里把它拖到合适的位置，选择分辨率与方向。" Style="{StaticResource Caption}" />
                                     <TextBlock Text="3. 手机端选择「连接电脑副屏」，在附近设备里点选这台电脑即可。" Style="{StaticResource Caption}" />
                                     <TextBlock Text="4. 把要显示的窗口拖到虚拟屏上，手机就会实时显示，触摸可操作鼠标。" Style="{StaticResource Caption}" />
@@ -368,8 +368,34 @@
                             <Border Style="{StaticResource GlassCardStyle}">
                                 <StackPanel Spacing="8">
                                     <TextBlock Text="关于" Style="{StaticResource H2}" />
-                                    <TextBlock Text="GlassLink 0.1.5 · Windows + Android · 仅局域网" Style="{StaticResource Caption}" />
+                                    <TextBlock Text="GlassLink 0.1.6 · Windows + Android · 仅局域网" Style="{StaticResource Caption}" />
                                     <TextBlock Text="虚拟显示器优先使用随包附带的 Virtual Display Driver（MIT），未安装时回退本机已装的 Parsec Virtual Display Adapter。" Style="{StaticResource Caption}" />
+                                    <Grid Margin="0,6,0,0" ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Spacing="8" VerticalAlignment="Center">
+                                            <TextBlock x:Name="UpdateStatusText" Text="尚未检查更新" Style="{StaticResource Caption}" />
+                                            <ProgressBar
+                                                x:Name="UpdateProgress"
+                                                Visibility="Collapsed"
+                                                Height="4"
+                                                Minimum="0"
+                                                Maximum="100"
+                                                Value="0"
+                                                CornerRadius="2"
+                                                Foreground="{ThemeResource AccentBrush}"
+                                                Background="{ThemeResource SubtleFillBrush}" />
+                                        </StackPanel>
+                                        <Button
+                                            x:Name="UpdateButton"
+                                            Grid.Column="1"
+                                            Content="检查更新"
+                                            Style="{StaticResource SmallGlassButtonStyle}"
+                                            VerticalAlignment="Center"
+                                            Click="UpdateButton_Click" />
+                                    </Grid>
                                 </StackPanel>
                             </Border>
                         </StackPanel>

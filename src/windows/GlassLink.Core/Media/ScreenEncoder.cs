@@ -21,9 +21,11 @@ public sealed class ScreenEncoder : IDisposable
     private int _bitrateKbps;
     private string? _encoderName;
     private long _encodedFrames;
+    private DdaFrameCapture? _capture;
 
     public event Action<EncodedFrame>? FrameReady;
     public event Action<string>? Faulted;
+    public event Action<string>? Log;
 
     public string EncoderName => _encoderName ?? "unknown";
     public long EncodedFrames => Interlocked.Read(ref _encodedFrames);
@@ -45,6 +47,17 @@ public sealed class ScreenEncoder : IDisposable
         _running = true;
         _forceKeyFrame = true;
 
+        try
+        {
+            _capture = new DdaFrameCapture(_outputIndex);
+            Log?.Invoke($"capture native DDA {_capture.Width}x{_capture.Height}");
+        }
+        catch (Exception ex)
+        {
+            _capture = null;
+            Log?.Invoke("capture native DDA unavailable: " + ex.Message);
+        }
+
         _thread = new Thread(Run)
         {
             IsBackground = true,
@@ -63,6 +76,16 @@ public sealed class ScreenEncoder : IDisposable
         {
             thread.Join(1500);
         }
+
+        var capture = _capture;
+        _capture = null;
+        try
+        {
+            capture?.Dispose();
+        }
+        catch
+        {
+        }
     }
 
     public void RequestKeyFrame() => _forceKeyFrame = true;
@@ -73,6 +96,190 @@ public sealed class ScreenEncoder : IDisposable
     }
 
     private unsafe void Run()
+    {
+        var capture = _capture;
+        if (capture != null)
+        {
+            RunNative(capture);
+            return;
+        }
+
+        RunFilterGraph();
+    }
+
+    private unsafe void RunNative(DdaFrameCapture capture)
+    {
+        AVCodecContext* codecCtx = null;
+        AVFrame* frame = null;
+        AVPacket* packet = null;
+        SwsContext* sws = null;
+        var frameIndex = 0L;
+        var stopwatch = Stopwatch.StartNew();
+        TimerResolution.Acquire();
+
+        try
+        {
+            var codec = FindEncoder(out var encoderName);
+            _encoderName = encoderName;
+            var directBgra = encoderName == "h264_nvenc" && capture.Width == _width && capture.Height == _height;
+
+            if (!directBgra)
+            {
+                sws = ffmpeg.sws_getContext(
+                    capture.Width, capture.Height, AVPixelFormat.AV_PIX_FMT_BGRA,
+                    _width, _height, AVPixelFormat.AV_PIX_FMT_NV12,
+                    (int)SwsFlags.SWS_FAST_BILINEAR, null, null, null);
+                if (sws == null)
+                {
+                    throw new InvalidOperationException("sws_getContext failed");
+                }
+            }
+
+            codecCtx = ffmpeg.avcodec_alloc_context3(codec);
+            codecCtx->width = _width;
+            codecCtx->height = _height;
+            codecCtx->time_base = new AVRational { num = 1, den = _fps };
+            codecCtx->framerate = new AVRational { num = _fps, den = 1 };
+            codecCtx->pix_fmt = directBgra ? AVPixelFormat.AV_PIX_FMT_BGRA : AVPixelFormat.AV_PIX_FMT_NV12;
+            codecCtx->bit_rate = _bitrateKbps * 1000L;
+            codecCtx->gop_size = _fps;
+            codecCtx->max_b_frames = 0;
+            codecCtx->flags |= ffmpeg.AV_CODEC_FLAG_LOW_DELAY;
+            ApplyEncoderOptions(codecCtx, encoderName);
+
+            FfmpegRuntime.ThrowIfError(ffmpeg.avcodec_open2(codecCtx, codec, null), "avcodec_open2");
+
+            frame = ffmpeg.av_frame_alloc();
+            packet = ffmpeg.av_packet_alloc();
+            if (frame == null || packet == null)
+            {
+                throw new InvalidOperationException("frame/packet allocation failed");
+            }
+
+            frame->format = directBgra ? (int)AVPixelFormat.AV_PIX_FMT_BGRA : (int)AVPixelFormat.AV_PIX_FMT_NV12;
+            frame->width = capture.Width;
+            frame->height = capture.Height;
+            if (!directBgra)
+            {
+                FfmpegRuntime.ThrowIfError(ffmpeg.av_frame_get_buffer(frame, 32), "av_frame_get_buffer");
+            }
+
+            Log?.Invoke($"native mode={(directBgra ? "bgra->nvenc" : "sws-nv12")} {capture.Width}x{capture.Height}");
+            var interval = 1.0 / _fps;
+            var nextTick = 0.0;
+
+            while (_running)
+            {
+                if (nextTick > 0)
+                {
+                    var wait = (nextTick - stopwatch.Elapsed.TotalSeconds) * 1000.0;
+                    if (wait > 5.0)
+                    {
+                        Thread.Sleep((int)(wait - 2.0));
+                    }
+
+                    while (_running && stopwatch.Elapsed.TotalSeconds < nextTick)
+                    {
+                        Thread.SpinWait(160);
+                    }
+                }
+
+                if (!_running)
+                {
+                    break;
+                }
+
+                var pointer = capture.AcquireLatest();
+                if (pointer == IntPtr.Zero)
+                {
+                    nextTick = 0;
+                    Thread.Sleep(1);
+                    continue;
+                }
+
+                if (directBgra)
+                {
+                    frame->data[0] = (byte*)pointer;
+                    frame->linesize[0] = capture.Stride;
+                }
+                else
+                {
+                    FfmpegRuntime.ThrowIfError(ffmpeg.av_frame_make_writable(frame), "av_frame_make_writable");
+                    var srcData = new byte*[4];
+                    srcData[0] = (byte*)pointer;
+                    var srcStride = new[] { capture.Stride, 0, 0, 0 };
+                    ffmpeg.sws_scale(sws, srcData, srcStride, 0, capture.Height, frame->data, frame->linesize);
+                }
+
+                var pts = frameIndex++;
+                frame->pts = pts;
+                if (_forceKeyFrame)
+                {
+                    frame->pict_type = AVPictureType.AV_PICTURE_TYPE_I;
+                    _forceKeyFrame = false;
+                }
+                else
+                {
+                    frame->pict_type = AVPictureType.AV_PICTURE_TYPE_NONE;
+                }
+
+                var ret = ffmpeg.avcodec_send_frame(codecCtx, frame);
+                if (ret < 0 && ret != ffmpeg.AVERROR(ffmpeg.EAGAIN))
+                {
+                    FfmpegRuntime.ThrowIfError(ret, "avcodec_send_frame");
+                }
+
+                DrainPackets(codecCtx, packet, pts);
+
+                var now = stopwatch.Elapsed.TotalSeconds;
+                nextTick = nextTick <= 0 ? now + interval : nextTick + interval;
+                if (nextTick < now)
+                {
+                    nextTick = now;
+                }
+            }
+
+            if (codecCtx != null)
+            {
+                ffmpeg.avcodec_send_frame(codecCtx, null);
+                DrainPackets(codecCtx, packet, frameIndex);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (_running)
+            {
+                Faulted?.Invoke(ex.ToString());
+            }
+        }
+        finally
+        {
+            TimerResolution.Release();
+            _running = false;
+
+            if (sws != null)
+            {
+                ffmpeg.sws_freeContext(sws);
+            }
+
+            if (packet != null)
+            {
+                ffmpeg.av_packet_free(&packet);
+            }
+
+            if (frame != null)
+            {
+                ffmpeg.av_frame_free(&frame);
+            }
+
+            if (codecCtx != null)
+            {
+                ffmpeg.avcodec_free_context(&codecCtx);
+            }
+        }
+    }
+
+    private unsafe void RunFilterGraph()
     {
         AVFilterGraph* graph = null;
         AVFilterContext* src = null;

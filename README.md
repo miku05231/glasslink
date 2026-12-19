@@ -5,9 +5,11 @@ GlassLink 把手机或另一台 Windows 笔记本变成电脑的**真正的扩�
 - Windows 主机：新增一块虚拟显示器（优先使用随包附带的开源 Virtual Display Driver，未安装时回退 Parsec Virtual Display Adapter），系统「显示设置」里可自由排列位置、分辨率、方向。
 - 手机接收：全屏显示扩展桌面，单指点击/拖动、双指滚动直接操作电脑鼠标。
 - Windows 笔记本接收：窗口或全屏显示扩展桌面，鼠标/键盘回传。
-- 手机画面投到电脑：手机整屏镜像到 Windows 窗口，约 120fps（观看模式）。
+- 手机画面投到电脑：手机整屏镜像到 Windows 窗口，高帧率档位可到 120/144fps（观看模式）。
 - 同一局域网按设备 ID 识别并直连，无需输入配对码；设备列表按电脑 / 手机显示图标。
 - 支持系统声音传输、多显示器切换、60 / 120 / 144 / 240 Hz 串流档位，以及浅色 / 深色主题。
+- 按需虚拟屏：点「添加虚拟显示器」只开启等待连接，有设备连上才创建虚拟屏并开始串流，最后一个连接断开后自动释放（空闲时不占显卡、不多出一块屏）。
+- 应用内更新：设置 → 关于中检查新版本，下载安装包并校验后静默安装、自动重启。
 - 接收端默认「填满」屏幕，不留黑边；Windows 接收窗口会按视频比例自动调整大小。
 
 ## 当前状态（已实测）
@@ -26,7 +28,7 @@ GlassLink 把手机或另一台 Windows 笔记本变成电脑的**真正的扩�
 
 ## 下载
 
-- **Windows 安装包（推荐）**：[GlassLinkSetup-0.1.5.exe](../../releases/latest/download/GlassLinkSetup-0.1.5.exe) — 双击即装，免管理员
+- **Windows 安装包（推荐）**：[GlassLinkSetup-0.1.6.exe](../../releases/latest/download/GlassLinkSetup-0.1.6.exe) — 双击即装，免管理员
 - Windows 免安装包：[GlassLink-win-x64.zip](../../releases/latest/download/GlassLink-win-x64.zip)
 - Android APK（debug 签名）：[GlassLink-android-debug.apk](../../releases/latest/download/GlassLink-android-debug.apk)
 

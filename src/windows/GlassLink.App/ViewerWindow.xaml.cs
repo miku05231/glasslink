@@ -30,12 +30,9 @@ public sealed partial class ViewerWindow : Window
     private int _videoWidth;
     private int _videoHeight;
     private readonly object _frameGate = new();
-    private DecodedFrame? _latestFrame;
-    private int _framesInFlight;
-    private readonly AutoResetEvent _frameSignal = new(false);
-    private Thread? _renderThread;
-    private volatile bool _renderRunning;
-    private long _presented;
+    private DecodedFrame? _pendingFrame;
+    private int _renderQueued;
+    private long _frameCount;
     private DateTime _fpsWindow = DateTime.UtcNow;
     private bool _fullscreen;
     private bool _autoSized;
@@ -43,6 +40,7 @@ public sealed partial class ViewerWindow : Window
     private int _requestedHeight;
     private double _lastDecodeMs;
     private bool _loggedFirstFrame;
+    private bool _closed;
     private bool _syncingDisplay;
     private int _currentDisplayIndex = -1;
     private AudioPlayer? _audio;
@@ -58,10 +56,8 @@ public sealed partial class ViewerWindow : Window
         _name = name;
         _dispatcher = DispatcherQueue.GetForCurrentThread();
 
-        Root.RequestedTheme = string.Equals(
-            Services.SettingsStore.Load().Theme, "light", StringComparison.OrdinalIgnoreCase)
-            ? ElementTheme.Light
-            : ElementTheme.Dark;
+        // The HUD sits on a dark translucent glass bar over live video, so it always uses dark brushes.
+        Root.RequestedTheme = ElementTheme.Dark;
         SystemBackdrop = new DesktopAcrylicBackdrop();
         AppWindow.Resize(new SizeInt32(1100, 640));
         HostText.Text = string.IsNullOrWhiteSpace(name) || name == host ? $"正在连接 {host}…" : $"正在连接 {name} ({host})…";
@@ -92,19 +88,14 @@ public sealed partial class ViewerWindow : Window
             {
                 lock (_frameGate)
                 {
-                    _latestFrame = frame;
+                    _pendingFrame = frame;
                 }
 
-                _frameSignal.Set();
+                if (Interlocked.Exchange(ref _renderQueued, 1) == 0)
+                {
+                    _dispatcher.TryEnqueue(RenderPending);
+                }
             };
-            _renderRunning = true;
-            _renderThread = new Thread(RenderLoop)
-            {
-                IsBackground = true,
-                Name = "GlassLink.Render",
-                Priority = ThreadPriority.AboveNormal
-            };
-            _renderThread.Start();
             _session.DisplayReceived += display => _dispatcher.TryEnqueue(() =>
             {
                 var changed = _videoWidth != display.Width || _videoHeight != display.Height;
@@ -222,53 +213,54 @@ public sealed partial class ViewerWindow : Window
         _session.SelectDisplay(index);
     }
 
-    private void RenderLoop()
+    /// <summary>
+    /// Runs on the UI thread: the Direct3D device and SwapChainPanel belong to the UI thread,
+    /// so attachment and Present() must not be invoked from a worker thread.
+    /// </summary>
+    private void RenderPending()
     {
-        while (_renderRunning && _session != null)
+        Interlocked.Exchange(ref _renderQueued, 0);
+        if (_closed)
         {
-            _frameSignal.WaitOne(50);
-            if (!_renderRunning)
+            return;
+        }
+
+        DecodedFrame? frame;
+        lock (_frameGate)
+        {
+            frame = _pendingFrame;
+            _pendingFrame = null;
+        }
+
+        if (frame == null)
+        {
+            return;
+        }
+
+        try
+        {
+            _presenter.Present(frame);
+            if (!_loggedFirstFrame)
             {
-                return;
+                _loggedFirstFrame = true;
+                Program.Log($"first frame {frame.Width}x{frame.Height} yuv={frame.Y.Length + frame.U.Length + frame.V.Length}");
             }
 
-            DecodedFrame? frame;
-            lock (_frameGate)
+            _frameCount++;
+            var now = DateTime.UtcNow;
+            if ((now - _fpsWindow).TotalSeconds >= 1)
             {
-                frame = _latestFrame;
-                _latestFrame = null;
+                var fps = _frameCount / (now - _fpsWindow).TotalSeconds;
+                Program.Log($"render fps={fps:F1} video={_videoWidth}x{_videoHeight}");
+                StatsText.Text = $"解码 {_lastDecodeMs:F1} ms · 渲染 {fps:F0} fps · {_videoWidth}×{_videoHeight}";
+                _frameCount = 0;
+                _fpsWindow = now;
             }
-
-            if (frame == null)
-            {
-                continue;
-            }
-
-            try
-            {
-                _presenter.Present(frame.Bgra, frame.Width, frame.Height);
-                if (!_loggedFirstFrame)
-                {
-                    _loggedFirstFrame = true;
-                    Program.Log($"first frame {frame.Width}x{frame.Height} bytes={frame.Bgra.Length}");
-                }
-
-                _presented++;
-                var now = DateTime.UtcNow;
-                if ((now - _fpsWindow).TotalSeconds >= 1)
-                {
-                    var fps = _presented / (now - _fpsWindow).TotalSeconds;
-                    Program.Log($"render fps={fps:F1} video={_videoWidth}x{_videoHeight}");
-                    _presented = 0;
-                    _fpsWindow = now;
-                    var text = $"解码 {_lastDecodeMs:F1} ms · 渲染 {fps:F0} fps · {_videoWidth}×{_videoHeight}";
-                    _dispatcher.TryEnqueue(() => StatsText.Text = text);
-                }
-            }
-            catch (Exception ex)
-            {
-                Program.Log("render failed: " + ex.Message);
-            }
+        }
+        catch (Exception ex)
+        {
+            Program.Log("render failed: " + ex.Message);
+            ShowError("画面渲染失败：" + ex.Message);
         }
     }
 
@@ -538,9 +530,13 @@ public sealed partial class ViewerWindow : Window
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
-        _renderRunning = false;
-        _frameSignal.Set();
-        _renderThread?.Join(500);
+        _closed = true;
+        Interlocked.Exchange(ref _renderQueued, 0);
+        lock (_frameGate)
+        {
+            _pendingFrame = null;
+        }
+
         _session?.Dispose();
         _session = null;
         if (_audio != null)

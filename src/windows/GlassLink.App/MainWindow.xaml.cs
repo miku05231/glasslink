@@ -34,6 +34,7 @@ public sealed partial class MainWindow : Window
     private Brush _accentGradient = null!;
     private Brush _primaryText = null!;
     private Brush _mint = null!;
+    private Brush _warn = null!;
     private const string PcGlyph = "";
     private const string PhoneGlyph = "";
     private bool _light;
@@ -44,6 +45,19 @@ public sealed partial class MainWindow : Window
     private bool _syncingUi;
     private string _displaySignature = string.Empty;
     private bool _syncingAudio;
+
+    private enum UpdatePhase
+    {
+        Idle,
+        Checking,
+        UpdateAvailable,
+        Downloading,
+        Installing
+    }
+
+    private UpdatePhase _updatePhase = UpdatePhase.Idle;
+    private UpdateInfo? _pendingUpdate;
+    private int _updateTone;
 
     public MainWindow()
     {
@@ -83,6 +97,7 @@ public sealed partial class MainWindow : Window
         UpdateUi();
 
         _ = EnsureVisibleAsync();
+        _ = AutoCheckForUpdateAsync();
     }
 
     [DllImport("user32.dll")]
@@ -125,6 +140,7 @@ public sealed partial class MainWindow : Window
         _navActive = new SolidColorBrush(_light ? Color.FromArgb(42, 0x2A, 0x68, 0xFF) : Color.FromArgb(78, 0x54, 0x82, 0xFF));
         _primaryText = new SolidColorBrush(Color.FromArgb(255, 0xFF, 0xFF, 0xFF));
         _mint = new SolidColorBrush(_light ? Color.FromArgb(255, 0x0F, 0x7B, 0x5A) : Color.FromArgb(255, 0x6B, 0xE3, 0xB8));
+        _warn = new SolidColorBrush(_light ? Color.FromArgb(255, 0xC4, 0x2B, 0x1C) : Color.FromArgb(255, 0xFF, 0x9A, 0xA4));
         _accentGradient = _accent;
 
         var themeActive = new SolidColorBrush(Color.FromArgb(255, 0x2B, 0x66, 0xFF));
@@ -146,6 +162,7 @@ public sealed partial class MainWindow : Window
         bar.ButtonPressedBackgroundColor = _light ? Color.FromArgb(30, 0, 0, 0) : Color.FromArgb(36, 0xFF, 0xFF, 0xFF);
 
         UpdateUi();
+        SetUpdateTone(_updateTone);
     }
 
     private void ThemeLight_Click(object sender, RoutedEventArgs e) => SwitchTheme("light");
@@ -185,7 +202,9 @@ public sealed partial class MainWindow : Window
     private void UpdateUi()
     {
         TitleStatus.Text = _state.Status;
-        var live = _state.IsHosting || _state.IsListening;
+        var hosting = _state.IsHosting;
+        var waiting = _state.IsWaitingForClient;
+        var amber = new SolidColorBrush(Color.FromArgb(255, 0xF0, 0xA6, 0x3A));
         StatusBarState.Text = _state.Status;
         StatusBarDriver.Text = _state.DriverStatus();
         StatusBarDevice.Text = $"设备 {_state.DeviceId}";
@@ -194,9 +213,7 @@ public sealed partial class MainWindow : Window
             ? $"GlassLink · {_state.Status} · {_state.Clients} 个连接"
             : $"GlassLink · {_state.Status}";
         SetTrayTip?.Invoke(tip);
-        StatusBarDot.Foreground = live
-            ? _mint
-            : _textDim;
+        StatusBarDot.Foreground = hosting ? _mint : (waiting ? amber : _textDim);
         SidebarDeviceName.Text = _state.DeviceName;
         SidebarDeviceId.Text = _state.DeviceId;
         DeviceNameText.Text = _state.DeviceName;
@@ -204,13 +221,10 @@ public sealed partial class MainWindow : Window
         LocalDeviceIcon.Glyph = _state.DeviceType == DeviceTypes.Phone ? PhoneGlyph : PcGlyph;
         HostDriverText.Text = _state.DriverStatus();
 
-        var hosting = _state.IsHosting;
         HostDeviceIdText.Text = _state.DeviceId;
-        HostingStateText.Text = hosting ? "正在共享" : "未共享";
-        HostingBadgeText.Text = hosting ? "正在共享" : (_state.IsListening ? "正在监听" : "未共享");
-        HostStateDot.Fill = hosting
-            ? _mint
-            : new SolidColorBrush(_state.IsListening ? Color.FromArgb(255, 0x6B, 0xE3, 0xB8) : Color.FromArgb(255, 0xF0, 0xA6, 0x3A));
+        HostingStateText.Text = hosting ? "正在共享" : (waiting ? "等待连接" : "未共享");
+        HostingBadgeText.Text = hosting ? "正在共享" : (waiting ? "等待连接" : "未共享");
+        HostStateDot.Fill = hosting ? _mint : (waiting ? amber : _textDim);
         StreamInfoText.Text = hosting
             ? $"{_state.Host.Width}×{_state.Host.Height}@{_state.Host.Fps}"
             : "—";
@@ -590,6 +604,188 @@ public sealed partial class MainWindow : Window
         _viewers.Add(viewer);
         viewer.Closed += (_, _) => _viewers.Remove(viewer);
         viewer.Activate();
+    }
+
+    private async Task AutoCheckForUpdateAsync()
+    {
+        try
+        {
+            await Task.Delay(1200);
+            if (_updatePhase != UpdatePhase.Idle)
+            {
+                return;
+            }
+
+            await CheckForUpdateAsync(manual: false);
+        }
+        catch (Exception ex)
+        {
+            Program.Log("auto update check failed: " + ex.Message);
+        }
+    }
+
+    private async void UpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_updatePhase == UpdatePhase.UpdateAvailable && _pendingUpdate != null)
+        {
+            await DownloadAndInstallAsync(_pendingUpdate);
+            return;
+        }
+
+        if (_updatePhase != UpdatePhase.Idle)
+        {
+            return;
+        }
+
+        await CheckForUpdateAsync(manual: true);
+    }
+
+    private async Task CheckForUpdateAsync(bool manual)
+    {
+        if (_updatePhase == UpdatePhase.Checking)
+        {
+            return;
+        }
+
+        _updatePhase = UpdatePhase.Checking;
+        UpdateButton.IsEnabled = false;
+        if (manual)
+        {
+            UpdateStatusText.Text = "正在检查更新…";
+            SetUpdateTone(0);
+        }
+
+        try
+        {
+            var update = await AppUpdater.CheckForUpdateAsync();
+            if (update != null)
+            {
+                _pendingUpdate = update;
+                _updatePhase = UpdatePhase.UpdateAvailable;
+                UpdateStatusText.Text = $"发现新版本 {update.DisplayVersion}";
+                SetUpdateTone(1);
+                UpdateButton.Content = "下载并安装";
+                UpdateButton.IsEnabled = true;
+                Program.Log($"update available tag={update.TagName} asset={update.Asset.Name}");
+                return;
+            }
+
+            _pendingUpdate = null;
+            _updatePhase = UpdatePhase.Idle;
+            UpdateStatusText.Text = "已是最新版本";
+            SetUpdateTone(0);
+            UpdateButton.Content = "检查更新";
+            UpdateButton.IsEnabled = true;
+            Program.Log("update check: up to date " + AppUpdater.CurrentVersionText);
+        }
+        catch (Exception ex)
+        {
+            Program.Log("update check failed: " + ex.Message);
+            _pendingUpdate = null;
+            _updatePhase = UpdatePhase.Idle;
+            if (manual)
+            {
+                UpdateStatusText.Text = "检查更新失败：" + (ex is AppUpdateException ? ex.Message : "发生未知错误，请稍后重试。");
+                SetUpdateTone(2);
+            }
+            else
+            {
+                UpdateStatusText.Text = "尚未检查更新";
+                SetUpdateTone(0);
+            }
+
+            UpdateButton.Content = "检查更新";
+            UpdateButton.IsEnabled = true;
+        }
+    }
+
+    private async Task DownloadAndInstallAsync(UpdateInfo update)
+    {
+        if (_updatePhase is UpdatePhase.Downloading or UpdatePhase.Installing)
+        {
+            return;
+        }
+
+        _updatePhase = UpdatePhase.Downloading;
+        UpdateButton.IsEnabled = false;
+        UpdateButton.Content = "正在下载…";
+        UpdateProgress.Visibility = Visibility.Visible;
+        UpdateProgress.IsIndeterminate = false;
+        UpdateProgress.Value = 0;
+        UpdateStatusText.Text = $"正在下载 {update.DisplayVersion}…";
+        SetUpdateTone(0);
+
+        var progress = new Progress<UpdateDownloadProgress>(p => OnUi(() => ApplyDownloadProgress(update, p)));
+        try
+        {
+            var path = await AppUpdater.DownloadAssetAsync(update, progress);
+            _updatePhase = UpdatePhase.Installing;
+            UpdateProgress.Value = 100;
+            UpdateStatusText.Text = $"下载完成（{update.DisplayVersion}），正在安装并重启…";
+            SetUpdateTone(1);
+            Program.Log("update downloaded " + path);
+
+            AppUpdater.LaunchInstaller(path, Environment.ProcessId);
+            await Task.Delay(500);
+
+            AllowClose = true;
+            Close();
+            Application.Current.Exit();
+        }
+        catch (Exception ex)
+        {
+            Program.Log("update download failed: " + ex.Message);
+            _updatePhase = UpdatePhase.UpdateAvailable;
+            UpdateProgress.Visibility = Visibility.Collapsed;
+            UpdateProgress.IsIndeterminate = false;
+            UpdateStatusText.Text = "更新失败：" + (ex is AppUpdateException ? ex.Message : "发生未知错误，请稍后重试。");
+            SetUpdateTone(2);
+            UpdateButton.Content = "重试下载";
+            UpdateButton.IsEnabled = true;
+        }
+    }
+
+    private void ApplyDownloadProgress(UpdateInfo update, UpdateDownloadProgress progress)
+    {
+        if (_updatePhase != UpdatePhase.Downloading)
+        {
+            return;
+        }
+
+        if (progress.Percent is double percent)
+        {
+            UpdateProgress.IsIndeterminate = false;
+            UpdateProgress.Value = percent;
+            UpdateStatusText.Text = $"正在下载 {update.DisplayVersion}… {percent:0}%";
+            return;
+        }
+
+        UpdateProgress.IsIndeterminate = true;
+        UpdateStatusText.Text = $"正在下载 {update.DisplayVersion}… {FormatBytes(progress.Bytes)}";
+    }
+
+    private void OnUi(Action action)
+    {
+        if (_dispatcher.HasThreadAccess)
+        {
+            action();
+            return;
+        }
+
+        _dispatcher.TryEnqueue(() => action());
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        return bytes >= 1048576
+            ? $"{bytes / 1048576.0:0.0} MB"
+            : $"{bytes / 1024.0:0.0} KB";
+    }
+
+    private void SetUpdateTone(int tone)
+    {
+        _updateTone = tone;
+        UpdateStatusText.Foreground = tone == 2 ? _warn : (tone == 1 ? _accent : _textDim);
     }
 
     private async Task ShowErrorAsync(string title, string message)

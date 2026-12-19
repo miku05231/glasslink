@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using GlassLink.Core.Media;
 using Microsoft.UI.Xaml.Controls;
 using Vortice.Direct3D;
 using Vortice.Direct3D11;
@@ -15,7 +16,17 @@ public sealed class VideoSurface : IDisposable
     private ID3D11DeviceContext _context = null!;
     private IDXGISwapChain1? _swapChain;
     private IDXGISwapChain2? _swapChain2;
-    private ID3D11Texture2D? _texture;
+    private ID3D11Texture2D? _yTexture;
+    private ID3D11Texture2D? _uTexture;
+    private ID3D11Texture2D? _vTexture;
+    private ID3D11ShaderResourceView? _yView;
+    private ID3D11ShaderResourceView? _uView;
+    private ID3D11ShaderResourceView? _vView;
+    private ID3D11RenderTargetView? _renderTarget;
+    private ID3D11VertexShader? _vertexShader;
+    private ID3D11PixelShader? _pixelShader;
+    private ID3D11SamplerState? _sampler;
+    private ID3D11RasterizerState? _rasterizer;
     private ID3D11Texture2D? _backBuffer;
     private int _width;
     private int _height;
@@ -25,6 +36,20 @@ public sealed class VideoSurface : IDisposable
     {
         _panel = panel;
         CreateDevice();
+        _vertexShader = _device.CreateVertexShader(VideoShaders.Vertex);
+        _pixelShader = _device.CreatePixelShader(VideoShaders.Pixel);
+        _sampler = _device.CreateSamplerState(new SamplerDescription(
+            Filter.MinMagMipLinear,
+            TextureAddressMode.Clamp,
+            TextureAddressMode.Clamp,
+            TextureAddressMode.Clamp,
+            0,
+            1,
+            ComparisonFunction.Never,
+            new Color4(0, 0, 0, 0),
+            0,
+            float.MaxValue));
+        _rasterizer = _device.CreateRasterizerState(RasterizerDescription.CullNone);
         _panel.CompositionScaleChanged += (_, _) => ApplyTransform();
         _panel.SizeChanged += (_, _) => ApplyTransform();
     }
@@ -59,54 +84,73 @@ public sealed class VideoSurface : IDisposable
         result.CheckError();
     }
 
-    public void Present(byte[] bgra, int width, int height)
+
+    /// <summary>Uploads Y/U/V planes and converts to RGB on the GPU, then presents to the panel.</summary>
+    public void Present(DecodedFrame frame)
     {
-        if (width <= 0 || height <= 0 || bgra.Length < width * height * 4)
+        var y = frame.Y;
+        var u = frame.U;
+        var v = frame.V;
+        if (frame.Width <= 0 || frame.Height <= 0 ||
+            y.Length < frame.YStride * frame.Height ||
+            u.Length < frame.UStride * (frame.Height / 2) ||
+            v.Length < frame.VStride * (frame.Height / 2))
         {
             return;
         }
 
-        if (_swapChain == null || width != _width || height != _height)
+        if (_swapChain == null || frame.Width != _width || frame.Height != _height)
         {
-            Recreate(width, height);
+            Recreate(frame.Width, frame.Height);
         }
 
-        _context.UpdateSubresource(bgra, _texture!, 0, (uint)(width * 4), 0);
+        _context.UpdateSubresource(y, _yTexture!, 0, (uint)frame.YStride, 0);
+        _context.UpdateSubresource(u, _uTexture!, 0, (uint)frame.UStride, 0);
+        _context.UpdateSubresource(v, _vTexture!, 0, (uint)frame.VStride, 0);
 
-        if (_backBuffer != null && _texture != null)
-        {
-            _context.CopyResource(_backBuffer, _texture);
-        }
-
+        _context.OMSetRenderTargets(_renderTarget);
+        _context.RSSetViewport(new Viewport(0, 0, _width, _height));
+        _context.RSSetState(_rasterizer);
+        _context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
+        _context.IASetInputLayout(null);
+        _context.VSSetShader(_vertexShader);
+        _context.PSSetShader(_pixelShader);
+        _context.PSSetShaderResource(0, _yView);
+        _context.PSSetShaderResource(1, _uView);
+        _context.PSSetShaderResource(2, _vView);
+        _context.PSSetSampler(0, _sampler);
+        _context.Draw(3, 0);
         _swapChain?.Present(0, PresentFlags.None);
     }
 
     private void Recreate(int width, int height)
     {
+        _renderTarget?.Dispose();
+        _yView?.Dispose();
+        _uView?.Dispose();
+        _vView?.Dispose();
+        _yTexture?.Dispose();
+        _uTexture?.Dispose();
+        _vTexture?.Dispose();
         _backBuffer?.Dispose();
-        _texture?.Dispose();
+        _swapChain2?.Dispose();
         _swapChain?.Dispose();
-        _swapChain = null;
+        _renderTarget = null;
+        _yView = _uView = _vView = null;
+        _yTexture = _uTexture = _vTexture = null;
         _backBuffer = null;
-        _texture = null;
+        _swapChain = null;
+        _swapChain2 = null;
 
         _width = width;
         _height = height;
 
-        var desc = new Texture2DDescription
-        {
-            Width = (uint)width,
-            Height = (uint)height,
-            MipLevels = 1,
-            ArraySize = 1,
-            Format = Format.B8G8R8A8_UNorm,
-            SampleDescription = new SampleDescription(1, 0),
-            Usage = ResourceUsage.Default,
-            BindFlags = BindFlags.ShaderResource | BindFlags.RenderTarget,
-            CPUAccessFlags = CpuAccessFlags.None,
-            MiscFlags = ResourceOptionFlags.None
-        };
-        _texture = _device.CreateTexture2D(desc);
+        _yTexture = CreatePlane(width, height);
+        _uTexture = CreatePlane(width / 2, height / 2);
+        _vTexture = CreatePlane(width / 2, height / 2);
+        _yView = _device.CreateShaderResourceView(_yTexture);
+        _uView = _device.CreateShaderResourceView(_uTexture);
+        _vView = _device.CreateShaderResourceView(_vTexture);
 
         using var dxgiDevice = _device.QueryInterface<IDXGIDevice>();
         using var adapter = dxgiDevice.GetAdapter();
@@ -129,23 +173,33 @@ public sealed class VideoSurface : IDisposable
 
         _swapChain = factory.CreateSwapChainForComposition(_device, swapDesc);
         _backBuffer = _swapChain.GetBuffer<ID3D11Texture2D>(0);
+        _renderTarget = _device.CreateRenderTargetView(_backBuffer);
+        AttachToPanel(_swapChain);
+        _attached = true;
+    }
 
-        if (!_attached)
+    private ID3D11Texture2D CreatePlane(int width, int height)
+    {
+        var desc = new Texture2DDescription
         {
-            AttachToPanel(_swapChain);
-            _attached = true;
-        }
-        else
-        {
-            AttachToPanel(_swapChain);
-        }
+            Width = (uint)width,
+            Height = (uint)height,
+            MipLevels = 1,
+            ArraySize = 1,
+            Format = Format.R8_UNorm,
+            SampleDescription = new SampleDescription(1, 0),
+            Usage = ResourceUsage.Default,
+            BindFlags = BindFlags.ShaderResource,
+            CPUAccessFlags = CpuAccessFlags.None,
+            MiscFlags = ResourceOptionFlags.None
+        };
+        return _device.CreateTexture2D(desc);
     }
 
     private void AttachToPanel(IDXGISwapChain1 swapChain)
     {
         var native = WinRT.CastExtensions.As<ISwapChainPanelNative>(_panel);
         native.SetSwapChain(swapChain.NativePointer);
-        _swapChain2?.Dispose();
         _swapChain2 = swapChain.QueryInterface<IDXGISwapChain2>();
         ApplyTransform();
     }
@@ -178,10 +232,20 @@ public sealed class VideoSurface : IDisposable
 
     public void Dispose()
     {
+        _renderTarget?.Dispose();
+        _yView?.Dispose();
+        _uView?.Dispose();
+        _vView?.Dispose();
+        _yTexture?.Dispose();
+        _uTexture?.Dispose();
+        _vTexture?.Dispose();
         _backBuffer?.Dispose();
-        _texture?.Dispose();
         _swapChain2?.Dispose();
         _swapChain?.Dispose();
+        _vertexShader?.Dispose();
+        _pixelShader?.Dispose();
+        _sampler?.Dispose();
+        _rasterizer?.Dispose();
         _context?.Dispose();
         _device?.Dispose();
     }
